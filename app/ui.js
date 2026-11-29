@@ -31,16 +31,17 @@ let activities = [];
 let agentChats = {};
 
 const employees = [
-  {name: "Нейла", role: "Банк и касса", status: "Работает", note: "51 и 50: выписки, кассовые ордера, статьи, сверка и черновики.", href: "#neila", avatar: "Н", point: "Обороты 50 / 51 и расхождения"},
-  {name: "Марта", role: "Первичные документы", status: "В разработке", note: "Поступления, реализации, УПД, счета и акты.", href: "#marta", avatar: "М", point: "Документы без основания и закрывающих"},
-  {name: "Лев", role: "Взаиморасчёты", status: "В разработке", note: "Контрагенты, договоры, авансы и акты сверки.", href: "#lev", avatar: "Л", point: "Просроченная дебиторка и кредиторка"},
-  {name: "Рита", role: "Отчётность", status: "В разработке", note: "Периоды, контрольные соотношения и готовность отчётов.", href: "#rita", avatar: "Р", point: "Сроки и ошибки перед сдачей"},
+  {name: "Кэш", role: "Деньги", status: "Работает", note: "Банк, касса и расхождения с учётом.", href: "#neila", avatar: "К", point: "50 · 51 · 71"},
+  {name: "Док", role: "Документы и расчёты", status: "Почти готов", note: "Первичка, взаиморасчёты и акты сверки.", href: "#marta", avatar: "Д", point: "60 · 62 · 76"},
+  {name: "Пэй", role: "Зарплата и кадры", status: "Сбор регламентов", note: "Зарплата, НДФЛ, взносы и кадры.", href: "#lev", avatar: "П", point: "70 · НДФЛ · кадры"},
+  {name: "Тэкс", role: "Налоги и отчётность", status: "Сбор регламентов", note: "Налоги, декларации и сроки.", href: "#rita", avatar: "Т", point: "68 · отчётность"},
+  {name: "Нейла", role: "Управленческий учёт", status: "В разработке", note: "ДДС, ОПиУ, платёжный календарь и показатели.", href: "#team-chat", avatar: "Н", point: "ДДС · ОПиУ"},
 ];
 
 const agentProfiles = {
-  Марта: {title: "Первичные документы", subtitle: "Документы, ЭДО и шаблоны", accounts: "Документы 1С и ЭДО", sources: "1С · СБИС · Контур · Астрал", checks: ["Документ из ЭДО есть в 1С", "Контрагент и договор определены", "Есть основание: УПД, акт, счёт-фактура"], queue: "Документы без отражения в 1С", tools: ["Загрузить шаблон", "Открыть контрагентов"], handoff: "Передаёт Льву: документ из ЭДО есть, но в 1С не отражён."},
-  Лев: {title: "Взаиморасчёты", subtitle: "Клиенты, поставщики и расчёты", accounts: "Счета 60 и 62", sources: "ОСВ · документы 1С · договоры", checks: ["Остатки по контрагентам", "Авансы и закрывающие документы", "Просроченная дебиторка и кредиторка"], queue: "Расхождения по 60 / 62", tools: ["Открыть ОСВ 60 / 62", "Сформировать сверку"], handoff: "Получает от Марты: документ из ЭДО не отражён в 1С — акт сверки нельзя подтвердить."},
-  Рита: {title: "Налоги и отчётность", subtitle: "Начисления, оплаты и сроки", accounts: "Счёт 68", sources: "ОСВ · регистры 1С · календарь отчётности", checks: ["Налог начислен и оплачен", "Отчётность подготовлена и сдана", "Сроки и контрольные соотношения"], queue: "Налоги и отчёты, требующие внимания", tools: ["Открыть ОСВ 68", "Проверить календарь"], handoff: "Получает от Нейлы и Марты: оплаты и первичные документы, влияющие на налоги и отчётность."},
+  Док: {title: "Документы и расчёты", subtitle: "Первичка, поставщики, покупатели и акты сверки", accounts: "60 · 62 · 76", sources: "1С · ЭДО · договоры", checks: ["Документ из ЭДО есть в 1С", "Контрагент и договор определены", "Акт сверки подтверждён"], queue: "Документы и расчёты, требующие внимания", tools: ["Открыть первичку", "Сформировать сверку"], handoff: "Передаёт Кэшу: подтверждённые документы для разнесения денег."},
+  Пэй: {title: "Зарплата и кадры", subtitle: "Зарплата, НДФЛ, взносы и кадры", accounts: "70 · НДФЛ и взносы", sources: "1С · табель · кадры", checks: ["Зарплата начислена", "Табель сходится", "Ведомость готова"], queue: "Начисления и кадровые исключения", tools: ["Открыть начисления", "Проверить табель"], handoff: "Передаёт Тэксу начисления для налоговой проверки."},
+  Тэкс: {title: "Налоги и отчётность", subtitle: "Налоги, декларации и сроки", accounts: "68 · декларации", sources: "ОСВ · регистры 1С", checks: ["Налог начислен и оплачен", "Декларация подготовлена", "Сроки контролируются"], queue: "Налоги и отчётность, требующие внимания", tools: ["Открыть ОСВ 68", "Проверить календарь"], handoff: "Передаёт Заму готовность периода и вопросы для решения."},
 };
 
 try {
@@ -99,11 +100,11 @@ function taskButton(name) {
 
 function employeeStatus(employee) {
   const openTasks = tasks.filter(task => task.recipient === employee.name && task.status === "new").length;
-  if (employee.name !== "Нейла") {
+  if (employee.name !== "Кэш") {
     if (openTasks) return {label: `Новая задача · ${openTasks}`, tone: "attention", note: "Ожидает запуска функционального модуля."};
     return {label: "В разработке", tone: "building", note: "Функциональный модуль ещё не включён."};
   }
-  if (agentActivity.Нейла === "working") return {label: "Работает в 1С", tone: "working", note: "Читает или сверяет документы. Изменения в 1С не выполняются."};
+  if (agentActivity.Нейла === "working") return {label: "Работает в 1С", tone: "working", note: "Читает и сверяет документы; проведение и корректировки выполняются только по согласованной заявке."};
   if (connectionState.status === "error") return {label: "Ошибка подключения", tone: "error", note: "Нужно проверить подключение к 1С."};
   const review = operations.filter(row => ["review", "unknown"].includes(row.status) || row.syncState === "missing").length;
   if (review) return {label: `Ждёт решения · ${review}`, tone: "attention", note: "Есть операции, требующие решения бухгалтера."};
@@ -209,9 +210,9 @@ function nonBank(page) {
     <header class="hero">
       <div><h1>Главная</h1><p>Рабочее место заместителя главного бухгалтера</p></div>
     </header>
-    <section class="metrics" aria-label="Ситуация по периоду"><div class="card metric"><span>Операций в контроле</span><strong>${operations.length}</strong></div><div class="card metric"><span>Требуют решения</span><strong>${counts.review + counts.unknown}</strong></div><div class="card metric"><span>Расхождения с 1С</span><strong>${operations.filter(row => row.syncState === "missing").length}</strong></div><div class="card metric"><span>ИИ-сотрудников</span><strong>${employees.length}</strong></div></section>
-    <section class="chief-summary"><div><h2>Сводка заместителя главбуха</h2><p>Сначала разберите исключения по 50 / 51, затем переходите к первичке, взаиморасчётам и отчётности. Общая оборотка станет единым источником контрольных точек для всех сотрудников.</p></div><a class="button" href="#neila">Открыть очередь Нейлы</a></section>
-    <section class="employee-grid" aria-label="Статусы ИИ-сотрудников">${employees.map(employee => `<article class="card employee employee-card"><span class="avatar" aria-hidden="true">${employee.avatar}</span><div class="employee-body"><div class="employee-title"><div><h2>${employee.name}</h2><p>${employee.role}</p></div>${statusPill(employee)}</div><p class="checkpoint">${employee.point}</p><p class="muted">${employeeStatus(employee).note}</p></div><div class="employee-actions">${taskButton(employee.name)}<a class="button" href="${employee.href}">Открыть</a></div></article>`).join("")}</section>`;
+    <section class="metrics" aria-label="Ситуация по периоду"><a class="card metric metric-link" href="#neila-control"><span>Операций в контроле</span><strong>${operations.length}</strong></a><a class="card metric metric-link" href="#neila-bank"><span>Требуют решения</span><strong>${counts.review + counts.unknown}</strong></a><a class="card metric metric-link" href="#neila-bank"><span>Расхождения с 1С</span><strong>${operations.filter(row => row.syncState === "missing").length}</strong></a><div class="card metric"><span>ИИ-сотрудников</span><strong>${employees.length}</strong></div></section>
+    <section class="chief-summary"><div><h2>Сводка заместителя главбуха</h2><p>Сначала разберите исключения по 50 / 51, затем переходите к первичке, взаиморасчётам и отчётности. Общая оборотка станет единым источником контрольных точек для всех сотрудников.</p></div><a class="button" href="#neila-control">Анализ ОСВ</a></section>
+    <section class="employee-grid" aria-label="Статусы ИИ-сотрудников">${employees.map(employee => `<article class="card employee employee-card"><a class="avatar robot-avatar" href="${employee.href}" aria-label="Открыть кабинет ${employee.name}"><span>🤖</span><b>${employee.avatar}</b></a><div class="employee-body"><div class="employee-title"><div><h2>${employee.name}</h2><p>${employee.role}</p></div>${statusPill(employee)}</div><p class="checkpoint">${employee.point}</p><p class="muted">${employeeStatus(employee).note}</p></div><div class="employee-actions">${taskButton(employee.name)}${employee.name === "Нейла" ? "" : '<span class="secondary disabled-button">Подключить сотрудника</span>'}</div></article>`).join("")}</section>`;
 }
 
 function teamChatPage() {
@@ -288,6 +289,20 @@ function oneCLink() {
   return connectionState.status === "connected" && connectionState.url ? connectionState.url : "";
 }
 
+function approvalCandidates() {
+  return operations.map((operation, index) => ({operation, index})).filter(({operation}) =>
+    !operation.approval && (["review", "unknown"].includes(operation.status) || operation.syncState === "missing"));
+}
+
+function approvalsPage() {
+  const candidates = approvalCandidates();
+  const canOpen1C = oneCLink();
+  return `<div class="breadcrumb">Рабочее пространство <span aria-hidden="true">/</span> Согласования</div>
+    <header class="hero compact-hero"><div><h1>Согласования</h1><p>Единая очередь действий Нейлы перед внесением изменений в 1С.</p></div><div class="hero-actions">${canOpen1C ? `<a class="button" target="opora-1c" rel="noopener" href="${escapeHtml(canOpen1C)}">Открыть 1С</a>` : '<a class="button" href="#connections">Подключить 1С</a>'}</div></header>
+    <section class="control-note"><strong>Как это работает</strong><span>Нейла готовит действие по каждой операции. Выберите несколько однотипных действий, проверьте их и подтвердите одним нажатием. Проведение в 1С будет доступно после подключения рабочего контура записи.</span></section>
+    <section class="card approval-list"><div class="heading"><h2>Ожидают решения</h2><span class="employee-status attention">${candidates.length}</span></div>${candidates.length ? candidates.map(({operation, index}) => `<article class="approval-row"><label><input type="checkbox" class="approval-select" data-approval="${index}"><span><strong>${operation.syncState === "missing" ? "Создать документ в 1С" : "Проверить и скорректировать документ"}</strong><small>${escapeHtml(operation.counterparty || "Контрагент не указан")} · ${formatDate(operation.date)} · ${amount(operation)}</small><small>${escapeHtml(operation.purpose || "Назначение не указано")}</small></span></label><div class="approval-actions"><button class="secondary" data-review="${index}">Проверить</button>${canOpen1C ? `<a class="secondary button" target="opora-1c" rel="noopener" href="${escapeHtml(canOpen1C)}">Открыть 1С</a>` : ""}</div></article>`).join("") : '<div class="empty"><strong>Нет действий на согласование</strong><p>После сверки Нейла добавит сюда только операции, по которым требуется решение.</p></div>'}<div class="approval-footer">${candidates.length ? '<button id="approve-actions" disabled>Согласовать выбранные</button><span id="approval-count">Выберите действия</span>' : ""}</div></section>`;
+}
+
 function taskAction(task, routine = "") {
   if (["done", "completed"].includes(task?.status)) return `<button class="secondary task-start" data-open-result="${escapeHtml(task.id)}">Открыть результат</button>`;
   if (task?.status === "working") return '<span class="employee-status working">В работе</span>';
@@ -301,7 +316,7 @@ function neilaTasksPage() {
   return `<div class="breadcrumb"><a href="#neila">Нейла</a><span aria-hidden="true">/</span> Задачи</div><header class="hero"><div><h1>Задачи Нейлы</h1><p>Очередь поручений и регламентных проверок</p></div><div class="hero-actions">${taskButton("Нейла")}</div></header>${neilaTabs("neila-tasks")}
     <section class="task-columns"><section class="card task-list"><div class="heading"><h2>Поручения</h2><span>${neilaTasks.length}</span></div>${neilaTasks.length ? neilaTasks.map(task => `<article class="task-row"><div><strong>${escapeHtml(task.text)}</strong><small>${new Date(task.createdAt).toLocaleString("ru-RU")}${task.hasVoice ? " · голосовое" : ""}</small>${task.result ? `<p class="task-result">${escapeHtml(task.result)}</p>` : ""}</div><div class="task-actions"><span class="employee-status ${["done", "completed"].includes(task.status) ? "ready" : task.status === "working" ? "working" : "attention"}">${taskStatus(task)}</span>${taskAction(task)}</div></article>`).join("") : '<div class="empty"><strong>Нет новых поручений</strong><p>Нажмите круглый плюс, чтобы поставить задачу.</p></div>'}</section>
     <section class="card task-list"><div class="heading"><h2>Ежедневный регламент</h2><span>Каждый день</span></div>${routine.map((item, index) => `<article class="task-row"><div><strong>${item}</strong><small>${index === 0 ? "Читает выписку и документы 1С" : index === 1 ? "ОСВ 50 / 51 и контроль оборотов" : "Очередь исключений"}</small></div><div class="task-actions"><span class="employee-status ${agentActivity.Нейла === "working" ? "working" : "attention"}">${agentActivity.Нейла === "working" ? "В работе" : "Ожидает запуска"}</span>${taskAction(null, `daily-${index}`)}</div></article>`).join("")}</section></section>
-    <section class="card agent-brief visible-work"><h2>Как видеть работу в 1С</h2><p>Нажмите «Запустить»: Нейла зафиксирует каждый этап здесь и в «Истории». Для фонового чтения OData кликов в интерфейсе 1С нет — это прямой безопасный обмен. Ссылка «Открыть 1С» ведёт в вашу базу, чтобы сразу проверить результат.</p>${oneCLink() ? `<a class="button" target="_blank" rel="noopener" href="${escapeHtml(oneCLink())}">Открыть 1С</a>` : '<a class="button" href="#connections">Подключить 1С</a>'}</section>
+    <section class="card agent-brief visible-work"><h2>Как видеть работу в 1С</h2><p>Нажмите «Запустить»: Нейла зафиксирует каждый этап здесь и в «Истории». Для фонового чтения OData кликов в интерфейсе 1С нет — это прямой безопасный обмен. Ссылка «Открыть 1С» использует одну рабочую вкладку 1С, чтобы сразу проверить результат.</p>${oneCLink() ? `<a class="button" target="opora-1c" rel="noopener" href="${escapeHtml(oneCLink())}">Открыть 1С</a>` : '<a class="button" href="#connections">Подключить 1С</a>'}</section>
     <section class="card agent-brief"><h2>Ежемесячный регламент</h2><p>Сверка оборотов 50 / 51, разбор неразнесённых операций, контроль кассовой дисциплины, итоговый отчёт главному бухгалтеру.</p></section>`;
 }
 
@@ -320,8 +335,8 @@ function neilaHistoryPage() {
 function neilaHub() {
   const waiting = operations.filter(row => ["review", "unknown"].includes(row.status)).length;
   return `
-    <div class="breadcrumb"><a href="#home">Главная</a><span aria-hidden="true">/</span> Нейла</div>
-    <header class="hero"><div class="profile"><span class="avatar" aria-hidden="true">Н</span><div><h1>Нейла</h1><p>ИИ-бухгалтер по банку и кассе</p><div class="hero-status">${statusPill(employees[0])}</div></div></div><div class="hero-actions">${taskButton("Нейла")}<a class="button hero-link" href="#neila-control">Контроль счетов</a></div></header>
+    <div class="breadcrumb"><a href="#home">Зам</a><span aria-hidden="true">/</span> Кэш</div>
+    <header class="hero"><div class="profile"><span class="avatar" aria-hidden="true">К</span><div><h1>Кэш</h1><p>ИИ-бухгалтерия · деньги</p><div class="hero-status">${statusPill(employees[0])}</div></div></div><div class="hero-actions">${taskButton("Кэш")}<a class="button hero-link" href="#neila-control">Контроль денег</a></div></header>
     ${neilaTabs("hub")}
     <section class="metrics"><div class="card metric"><span>Операций в контроле</span><strong>${operations.length}</strong></div><div class="card metric"><span>На проверке</span><strong>${waiting}</strong></div><div class="card metric"><span>Счёт 51</span><strong>${operations.filter(row => (row.account || "51") === "51").length}</strong></div><div class="card metric"><span>Счёт 50</span><strong>${operations.filter(row => row.account === "50").length}</strong></div></section>
     <section class="card agent-brief"><h2>Зона ответственности Нейлы</h2><p>Корректность движения по 51 и 50: наличие документа, статья движения, контрагент, назначение, совпадение с выпиской и кассовыми ордерами.</p><div class="action-links"><a href="#neila-bank">Банк · 51</a><a href="#neila-cash">Касса · 50</a><a href="#neila-control">Контроль счетов</a></div></section>`;
@@ -341,7 +356,7 @@ function analyticsPage() {
     <section class="control-note"><strong>Что делает Нейла</strong><span>Собирает банковские документы и кассовые ордера из 1С, классифицирует статьи, показывает обороты по месяцам и выделяет операции без документа или решения.</span></section>
     <section class="card analytics-card"><div class="ledger-heading"><div><h2>Счёт 51 · Расчётные счета</h2><p class="muted">Источник: поступления и списания с расчётного счёта в 1С, либо загруженная банковская выписка.</p></div></div>${analyticsTable("51")}</section>
     <section class="card analytics-card"><div class="ledger-heading"><div><h2>Счёт 50 · Касса</h2><p class="muted">Источник: приходные и расходные кассовые ордера 1С. Данные ОФД — вспомогательный источник для сверки, не замена кассовых документов.</p></div></div>${analyticsTable("50")}</section>
-    <section class="card data-map"><h2>Контур данных Нейлы</h2><div><strong>51 · Банк:</strong> API банка / файл выписки → документы 1С → Нейла → сверка, статьи, черновики.</div><div><strong>50 · Касса:</strong> ПКО и РКО 1С → Нейла → контроль статей и расхождений. В будущем: Мой ОФД → сверка фискальных чеков с кассой.</div><p class="muted">Нейла не проводит документы автоматически. Создание или изменение черновика всегда будет отдельным подтверждаемым действием бухгалтера.</p></section>`;
+    <section class="card data-map"><h2>Контур данных Нейлы</h2><div><strong>51 · Банк:</strong> API банка / файл выписки → документы 1С → Нейла → сверка, статьи, проект действия → согласование бухгалтера → проведение или корректировка в 1С.</div><div><strong>50 · Касса:</strong> ПКО и РКО 1С → Нейла → контроль статей и расхождений. В будущем: Мой ОФД → сверка фискальных чеков с кассой.</div><p class="muted">Нейла не действует автоматически: проведение нового документа или корректировка существующего документа выполняется только после явного согласования бухгалтера и записывается в журнал действий.</p></section>`;
 }
 
 function bankPage(account = "51") {
@@ -377,7 +392,7 @@ function bankPage(account = "51") {
     <section class="metrics" aria-label="Итоги обработки">${metrics.map(([label, value]) => `<div class="card metric"><span>${label}</span><strong>${value}</strong></div>`).join("")}</section>
     ${selectedPeriod && !scope.length ? '<div class="control-note"><strong>За выбранный месяц документы ещё не загружены в рабочее место</strong><span>Это не означает нулевые обороты в 1С. Нажмите «Обновить из 1С» на вкладке «Контроль 50 / 51», чтобы Нейла прочитала документы за период.</span></div>' : ""}
     <section class="card ledger" aria-labelledby="ledger-title">
-      <div class="ledger-heading"><div><h2 id="ledger-title">${isCash ? "Кассовые операции" : "Банковские операции"}</h2><p class="muted">${isCash ? "Нейла контролирует ПКО, РКО и статьи движения по кассе." : "Нейла классифицирует выписку, сверяет её с 1С и готовит черновики."} Проведённые документы не изменяются.</p></div>
+      <div class="ledger-heading"><div><h2 id="ledger-title">${isCash ? "Кассовые операции" : "Банковские операции"}</h2><p class="muted">${isCash ? "Нейла контролирует ПКО, РКО и статьи движения по кассе." : "Нейла классифицирует выписку, сверяет её с 1С и готовит проекты действий."} После согласования бухгалтера она сможет провести новый документ или внести согласованную корректировку.</p></div>
         <div class="filters" aria-label="Фильтр операций">
           <button class="secondary" aria-pressed="${filter === "all"}" data-filter="all">Все операции</button>
           <button class="secondary" aria-pressed="${filter === "queue"}" data-filter="queue">На проверку · ${queueSize}</button>
@@ -385,7 +400,7 @@ function bankPage(account = "51") {
       </div>
       <div class="reconciliation" aria-label="Статус сверки с 1С">
         <strong>Сверка с 1С</strong><span class="sync-found">Совпало: ${sync.matched}</span><span class="sync-missing">Нет документа: ${sync.missing}</span><span class="sync-unchecked">Не сверено: ${sync.unchecked}</span>
-        <p>${isSecureWorkspace ? "Сравнение идёт по дате, направлению и сумме. Нейла не меняет документы при сверке." : "Сверка и создание черновиков доступны в защищённом рабочем контуре, где подключена 1С. Здесь можно просматривать и разбирать выписки."}</p>
+        <p>${isSecureWorkspace ? "Сравнение идёт по дате, направлению и сумме. Сверка не меняет 1С; проведение и корректировки будут запускаться только из согласованной бухгалтером заявки." : "Сверка и подготовка проектов действий доступны в защищённом рабочем контуре, где подключена 1С. Здесь можно просматривать и разбирать выписки."}</p>
       </div>
       <div class="ledger-tools"><input id="operation-search" type="search" placeholder="Поиск по назначению, контрагенту или сумме" value="${escapeHtml(query)}" aria-label="Поиск операций">${isSecureWorkspace ? `<button class="secondary" id="reconcile">${selectedRows.size ? `Сверить выбранные · ${selectedRows.size}` : "Сверить с 1С"}</button>` : ""}<span>${selectedRows.size ? `Выбрано: ${selectedRows.size}` : ""}</span>${selectedRows.size ? '<button class="secondary" id="clear-selection">Снять выделение</button>' : ""}</div>
       ${operationTable(rows)}
@@ -437,12 +452,13 @@ function connectionsPage() {
 }
 
 function render() {
-  const page = ["team", "team-chat", "bank", "analytics", "connections", "neila", "neila-bank", "neila-cash", "neila-control", "neila-tasks", "neila-archive", "neila-history", "marta", "marta-chat", "lev", "lev-chat", "rita", "rita-chat"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
+  const page = ["team", "team-chat", "bank", "analytics", "connections", "approvals", "neila", "neila-bank", "neila-cash", "neila-control", "neila-tasks", "neila-archive", "neila-history", "marta", "marta-chat", "lev", "lev-chat", "rita", "rita-chat"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
   document.querySelectorAll("nav a").forEach(link => {
-    if (link.hash === `#${page}`) link.setAttribute("aria-current", "page");
+    const neilaActive = page.startsWith("neila-") && link.hash === "#neila";
+    if (link.hash === `#${page}` || neilaActive) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
-  screen.innerHTML = page === "bank" || page === "neila-bank" ? bankPage("51") : page === "neila-cash" ? bankPage("50") : page === "analytics" || page === "neila-control" ? analyticsPage() : page === "neila-tasks" ? neilaTasksPage() : page === "neila-archive" ? neilaArchivePage() : page === "neila-history" ? neilaHistoryPage() : page === "neila" ? neilaHub() : page === "connections" ? connectionsPage() : nonBank(page);
+  screen.innerHTML = page === "bank" || page === "neila-bank" ? bankPage("51") : page === "neila-cash" ? bankPage("50") : page === "analytics" || page === "neila-control" ? analyticsPage() : page === "approvals" ? approvalsPage() : page === "neila-tasks" ? neilaTasksPage() : page === "neila-archive" ? neilaArchivePage() : page === "neila-history" ? neilaHistoryPage() : page === "neila" ? neilaHub() : page === "connections" ? connectionsPage() : nonBank(page);
   renderAccount();
 }
 
@@ -636,6 +652,14 @@ screen.addEventListener("click", event => {
     screen.querySelector(`[data-filter="${filter}"]`).focus();
   }
   if (button.dataset.review !== undefined) openItem(Number(button.dataset.review));
+  if (button.id === "approve-actions") {
+    const approved = [...screen.querySelectorAll(".approval-select:checked")].map(input => Number(input.dataset.approval));
+    if (!approved.length) return;
+    save(operations.map((row, index) => approved.includes(index) ? {...row, approval: "approved", approvedAt: new Date().toISOString()} : row));
+    logActivity(`Нейла: бухгалтер согласовал ${approved.length} действий. Проведение в 1С ожидает включения контура записи.`, "info", oneCLink());
+    feedback = `Согласовано действий: ${approved.length}.`;
+    render();
+  }
   if (button.id === "clear-selection") { selectedRows.clear(); render(); }
   if (button.id === "clear-period") { selectedPeriod = ""; render(); }
 });
@@ -786,6 +810,14 @@ screen.addEventListener("input", event => {
 });
 
 screen.addEventListener("change", event => {
+  if (event.target.matches(".approval-select")) {
+    const selected = screen.querySelectorAll(".approval-select:checked").length;
+    const button = screen.querySelector("#approve-actions");
+    if (button) button.disabled = !selected;
+    const label = screen.querySelector("#approval-count");
+    if (label) label.textContent = selected ? `Выбрано: ${selected}` : "Выберите действия";
+    return;
+  }
   if (event.target.id !== "period") return;
   selectedPeriod = event.target.value;
   render();
