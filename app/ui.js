@@ -30,6 +30,23 @@ let selectedPeriod = "";
 let activities = [];
 let agentChats = {};
 
+// Оригинальные кляксы из дизайн-превью ИИ-бухгалтерии.
+// Это не новая иллюстрация: контуры и палитра перенесены без изменений.
+const avatarShapes = {
+  Зам: {key: "zam", color: "#16304F", tint: "#DCE3F0", path: "M74.3 50.3 C74.3 58.7 63.4 72.6 57.3 76.7 C51.2 80.9 42.8 78.7 37.7 75.2 C32.5 71.6 26.2 63.7 26.3 55.3 C26.4 46.9 33.4 29.3 38.5 24.5 C43.7 19.7 51.2 22.2 57.1 26.5 C63.1 30.8 74.3 42.0 74.3 50.3Z", eyes: [[40,45],[54,45]]},
+  Кэш: {key: "kesh", color: "#12A37A", tint: "#D7F2E8", path: "M83.4 56.5 C83.6 62.5 68.8 66.0 61.9 68.6 C55.0 71.3 48.2 74.0 42.2 72.5 C36.2 71.0 29.5 64.2 26.1 59.5 C22.7 54.8 19.7 49.4 21.9 44.5 C24.1 39.5 33.0 31.8 39.5 29.9 C46.0 28.0 53.6 28.6 60.9 33.0 C68.3 37.4 83.3 50.6 83.4 56.5Z", eyes: [[40,46.5],[54,46.5]]},
+  Док: {key: "dok", color: "#F0533E", tint: "#FDE0DB", path: "M75.8 46.8 C76.6 54.6 71.4 68.4 66.0 73.3 C60.6 78.2 49.3 80.9 43.2 76.1 C37.0 71.3 29.5 52.9 28.9 44.5 C28.4 36.2 34.5 29.0 39.9 26.0 C45.2 23.0 55.2 22.9 61.2 26.4 C67.2 29.8 75.0 38.9 75.8 46.8Z", eyes: [[39.5,45],[53.5,45]]},
+  Пэй: {key: "zuper", color: "#F28B36", tint: "#FFF0DE", path: "M72.7 52.6 C73.9 58.9 72.5 63.8 67.2 67.9 C61.9 71.9 47.2 78.6 40.6 76.8 C34.0 74.9 29.4 62.5 27.5 56.7 C25.6 50.9 26.9 47.1 29.1 42.1 C31.3 37.1 35.3 28.8 40.5 26.7 C45.7 24.6 54.8 25.3 60.2 29.6 C65.6 33.9 71.5 46.2 72.7 52.6Z", eyes: [[41.5,44],[55.5,44]]},
+  Тэкс: {key: "nalog", color: "#627EAE", tint: "#E5EBF6", path: "M78.9 51.3 C78.1 58.1 66.7 68.4 60.3 72.7 C53.9 77.0 45.4 79.4 40.2 77.1 C35.0 74.9 31.6 64.3 29.1 59.0 C26.7 53.8 22.6 51.0 25.6 45.8 C28.7 40.5 41.0 29.7 47.6 27.4 C54.2 25.2 60.0 28.0 65.2 32.0 C70.4 36.0 79.7 44.5 78.9 51.3Z", eyes: [[40.5,43.5],[54.5,43.5]]},
+  Нейла: {key: "neila", color: "#2494D1", tint: "#DDF3FF", path: "M80.7 52.7 C80.9 59.8 73.6 71.9 66.6 76.1 C59.6 80.4 45.3 79.8 38.9 78.2 C32.6 76.6 30.6 73.6 28.5 66.4 C26.5 59.2 23.2 40.8 26.7 34.7 C30.2 28.7 43.0 30.3 49.4 30.1 C55.9 29.9 60.2 29.7 65.4 33.4 C70.6 37.2 80.5 45.5 80.7 52.7Z", eyes: [[42,44],[56,44]]},
+};
+
+function agentAvatar(name, extraClass = "") {
+  const avatar = avatarShapes[name] || avatarShapes.Зам;
+  const eyes = avatar.eyes.map(([x, y]) => `<rect x="${x}" y="${y}" width="6.2" height="6.8" rx="1.8"/>`).join("");
+  return `<span class="agent-avatar ${avatar.key} ${extraClass}" aria-label="${escapeHtml(name)}"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="${avatar.tint}"/><path class="agent-avatar-body" d="${avatar.path}" fill="${avatar.color}"/><g class="agent-avatar-eyes" fill="#fff">${eyes}</g></svg></span>`;
+}
+
 const employees = [
   {name: "Кэш", role: "Деньги", status: "Работает", note: "Банк, касса и расхождения с учётом.", href: "#neila", avatar: "К", point: "50 · 51 · 71"},
   {name: "Док", role: "Документы и расчёты", status: "Почти готов", note: "Первичка, взаиморасчёты и акты сверки.", href: "#marta", avatar: "Д", point: "60 · 62 · 76"},
@@ -182,7 +199,7 @@ function nonBank(page) {
     <header class="hero"><div><h1>ИИ-сотрудники</h1><p>Единый формат работы: контрольная точка → очередь → решение → журнал.</p></div></header>
     <section class="employee-grid" aria-label="Сотрудники ОПОРЫ">
       ${employees.map(employee => `<article class="card employee employee-card">
-        <span class="avatar" aria-hidden="true">${employee.avatar}</span>
+        ${agentAvatar(employee.name, "avatar")}
         <div class="employee-body"><div class="employee-title"><div><h2>${employee.name}</h2><p>${employee.role}</p></div>${statusPill(employee)}</div>
         <p class="muted">${employeeStatus(employee).note}</p></div>
         <small class="checkpoint">Контроль: ${employee.point}</small><div class="employee-actions">${taskButton(employee.name)}<a class="button" href="${employee.href}">Открыть</a></div>
@@ -195,10 +212,10 @@ function nonBank(page) {
     if (isChat && profile) return agentChatPage(employee, profile);
     if (!profile) return `
     <div class="breadcrumb"><a href="#home">Главная</a><span aria-hidden="true">/</span> ${employee.name}</div>
-    <header class="hero"><div class="profile"><span class="avatar" aria-hidden="true">${employee.avatar}</span><div><h1>${employee.name}</h1><p>ИИ-бухгалтер: ${employee.role}</p></div></div>${statusPill(employee)}</header>
+      <header class="hero"><div class="profile">${agentAvatar(employee.name, "avatar")}<div><h1>${employee.name}</h1><p>ИИ-бухгалтер: ${employee.role}</p></div></div>${statusPill(employee)}</header>
     <section class="card agent-brief"><div class="heading"><h2>Контрольная точка</h2>${taskButton(employee.name)}</div><strong>${employee.point}</strong><p>${employee.note}</p><p class="muted">Интерфейс уже использует тот же цикл, что и у Нейлы: показатели периода, очередь исключений, разбор решения и журнал. Функциональные источники 1С подключим после утверждения правил этого сотрудника.</p></section>`;
     return `<div class="breadcrumb"><a href="#home">Главная</a><span aria-hidden="true">/</span> ${employee.name}</div>
-      <header class="hero"><div class="profile"><span class="avatar" aria-hidden="true">${employee.avatar}</span><div><h1>${employee.name}</h1><p>${profile.subtitle}</p><div class="hero-status">${statusPill(employee)}</div></div></div><div class="hero-actions">${taskButton(employee.name)}</div></header>
+      <header class="hero"><div class="profile">${agentAvatar(employee.name, "avatar")}<div><h1>${employee.name}</h1><p>${profile.subtitle}</p><div class="hero-status">${statusPill(employee)}</div></div></div><div class="hero-actions">${taskButton(employee.name)}</div></header>
       <nav class="subnav"><a href="#${page}" aria-current="page">Кабинет</a><a href="#team-chat">Командный чат</a></nav>
       <section class="metrics"><div class="card metric"><span>Контур контроля</span><strong>${escapeHtml(profile.accounts)}</strong></div><div class="card metric"><span>Источники</span><strong>${escapeHtml(profile.sources)}</strong></div><div class="card metric"><span>Статус</span><strong>Настраиваем</strong></div><div class="card metric"><span>Очередь</span><strong>0</strong></div></section>
       <section class="task-columns"><section class="card agent-brief"><div class="heading"><h2>Что проверяет ${employee.name}</h2></div><ul class="agent-checks">${profile.checks.map(item => `<li>${escapeHtml(item)}</li>`).join("")}</ul></section><section class="card agent-brief"><h2>Текущая очередь</h2><strong>${escapeHtml(profile.queue)}</strong><p class="muted">Пока не подключена. Здесь появятся исключения после того, как вместе оцифруем правила проверки.</p></section></section>
@@ -212,7 +229,7 @@ function nonBank(page) {
     </header>
     <section class="metrics" aria-label="Ситуация по периоду"><a class="card metric metric-link" href="#neila-control"><span>Операций в контроле</span><strong>${operations.length}</strong></a><a class="card metric metric-link" href="#neila-bank"><span>Требуют решения</span><strong>${counts.review + counts.unknown}</strong></a><a class="card metric metric-link" href="#neila-bank"><span>Расхождения с 1С</span><strong>${operations.filter(row => row.syncState === "missing").length}</strong></a><div class="card metric"><span>ИИ-сотрудников</span><strong>${employees.length}</strong></div></section>
     <section class="chief-summary"><div><h2>Сводка заместителя главбуха</h2><p>Сначала разберите исключения по 50 / 51, затем переходите к первичке, взаиморасчётам и отчётности. Общая оборотка станет единым источником контрольных точек для всех сотрудников.</p></div><a class="button" href="#neila-control">Анализ ОСВ</a></section>
-    <section class="employee-grid" aria-label="Статусы ИИ-сотрудников">${employees.map(employee => `<article class="card employee employee-card"><a class="avatar robot-avatar" href="${employee.href}" aria-label="Открыть кабинет ${employee.name}"><span>🤖</span><b>${employee.avatar}</b></a><div class="employee-body"><div class="employee-title"><div><h2>${employee.name}</h2><p>${employee.role}</p></div>${statusPill(employee)}</div><p class="checkpoint">${employee.point}</p><p class="muted">${employeeStatus(employee).note}</p></div><div class="employee-actions">${taskButton(employee.name)}${employee.name === "Нейла" ? "" : '<span class="secondary disabled-button">Подключить сотрудника</span>'}</div></article>`).join("")}</section>`;
+    <section class="employee-grid" aria-label="Статусы ИИ-сотрудников">${employees.map(employee => `<article class="card employee employee-card"><a class="avatar-link" href="${employee.href}" aria-label="Открыть кабинет ${employee.name}">${agentAvatar(employee.name, "avatar employee-avatar")}</a><div class="employee-body"><div class="employee-title"><div><h2>${employee.name}</h2><p>${employee.role}</p></div>${statusPill(employee)}</div><p class="checkpoint">${employee.point}</p><p class="muted">${employeeStatus(employee).note}</p></div><div class="employee-actions">${taskButton(employee.name)}${employee.name === "Нейла" ? "" : '<span class="secondary disabled-button">Подключить сотрудника</span>'}</div></article>`).join("")}</section>`;
 }
 
 function teamChatPage() {
@@ -336,7 +353,7 @@ function neilaHub() {
   const waiting = operations.filter(row => ["review", "unknown"].includes(row.status)).length;
   return `
     <div class="breadcrumb"><a href="#home">Зам</a><span aria-hidden="true">/</span> Кэш</div>
-    <header class="hero"><div class="profile"><span class="avatar" aria-hidden="true">К</span><div><h1>Кэш</h1><p>ИИ-бухгалтерия · деньги</p><div class="hero-status">${statusPill(employees[0])}</div></div></div><div class="hero-actions">${taskButton("Кэш")}<a class="button hero-link" href="#neila-control">Контроль денег</a></div></header>
+    <header class="hero"><div class="profile">${agentAvatar("Кэш", "avatar")}<div><h1>Кэш</h1><p>ИИ-бухгалтерия · деньги</p><div class="hero-status">${statusPill(employees[0])}</div></div></div><div class="hero-actions">${taskButton("Кэш")}<a class="button hero-link" href="#neila-control">Контроль денег</a></div></header>
     ${neilaTabs("hub")}
     <section class="metrics"><div class="card metric"><span>Операций в контроле</span><strong>${operations.length}</strong></div><div class="card metric"><span>На проверке</span><strong>${waiting}</strong></div><div class="card metric"><span>Счёт 51</span><strong>${operations.filter(row => (row.account || "51") === "51").length}</strong></div><div class="card metric"><span>Счёт 50</span><strong>${operations.filter(row => row.account === "50").length}</strong></div></section>
     <section class="card agent-brief"><h2>Зона ответственности Нейлы</h2><p>Корректность движения по 51 и 50: наличие документа, статья движения, контрагент, назначение, совпадение с выпиской и кассовыми ордерами.</p><div class="action-links"><a href="#neila-bank">Банк · 51</a><a href="#neila-cash">Касса · 50</a><a href="#neila-control">Контроль счетов</a></div></section>`;
@@ -381,7 +398,7 @@ function bankPage(account = "51") {
   return `
     <div class="breadcrumb"><a href="#neila">Нейла</a><span aria-hidden="true">/</span> ${isCash ? "Касса" : "Банк"}</div>
     <header class="hero">
-      <div class="profile"><span class="avatar" aria-hidden="true">Н</span><div><h1>${isCash ? "Касса · 50" : "Банк · 51"}</h1><p>Нейла · ИИ-бухгалтер по банку и кассе</p><div class="hero-status">${statusPill(employees[0])}</div></div></div>
+      <div class="profile">${agentAvatar("Кэш", "avatar")}<div><h1>${isCash ? "Касса · 50" : "Банк · 51"}</h1><p>Кэш · ИИ-бухгалтер по банку и кассе</p><div class="hero-status">${statusPill(employees[0])}</div></div></div>
       <div class="hero-actions">${taskButton("Нейла")}${isCash ? "" : '<button id="upload">+ Загрузить выписку</button>'}</div>
       <input type="file" id="file" accept=".txt,.csv" hidden aria-label="Файл банковской выписки">
     </header>
