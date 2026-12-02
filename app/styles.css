@@ -220,6 +220,10 @@ select { border: 1px solid #a5b1c4; padding: 9px; border-radius: 8px; max-width:
 .agent-avatar.nav-avatar { width: 40px; height: 40px; flex: 0 0 40px; }
 .agent-avatar.chat-avatar { width: 56px; height: 56px; flex: 0 0 56px; }
 .sidebar nav a { display: flex; align-items: center; gap: 10px; }
+.sidebar nav a { flex-wrap: wrap; }
+.sidebar nav a .nav-status { flex-basis: calc(100% - 50px); margin-left: 50px; margin-top: -10px; font-size: 11px; font-weight: 500; color: var(--muted); }
+.process-list .agent-brief .profile { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.process-list .agent-brief .employee-status { margin-left:auto; }
 .connection-strip { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 14px 20px; border-bottom: 1px solid var(--border, #dce3f0); font-size: 13px; }
 .connection-strip small { flex-basis: 100%; }
 .audit-launch { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; padding: 18px 20px 0; }
@@ -239,3 +243,5 @@ main, .messenger, .messenger .chat-panel, .messenger .chat-stream { min-width: 0
 .messenger .chat-message { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .connection-strip { text-decoration: none; }
 .audit-launch input { padding: 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+.sidebar nav a .nav-status.ready { color: #26734d; }
+.sidebar nav a .nav-status.building { color: var(--muted); }
