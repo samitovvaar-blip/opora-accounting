@@ -11,6 +11,7 @@
   ];
   const escape = value => String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
   let currentChatFilter = "all";
+  const avatarFor = name => document.querySelector(`.sidebar nav a[data-agent="${name}"] .agent-avatar`)?.outerHTML || `<div class="avatar-placeholder">${name.slice(0,1)}</div>`;
   const readSetup = () => {
     try { return JSON.parse(localStorage.getItem(projectKey)) || {agents: agents.map(a => a[0]), oneCAgents: []}; }
     catch { return {agents: agents.map(a => a[0]), oneCAgents: []}; }
@@ -54,7 +55,7 @@
     const setup = readSetup();
     const card = document.createElement("section");
     card.className = "project-setup card";
-    card.innerHTML = `<div class="setup-heading"><div><h2>Команда этого проекта</h2><p>Выберите нужные участки. У каждого сотрудника свой доступ к интеграциям.</p></div><span class="optional-badge">Под ваш бизнес</span></div><div class="project-profile-fields"><label>Тип бизнеса<select data-project-profile="businessType"><option value="">Выберите</option><option>ИП</option><option>ООО</option></select></label><label>Сотрудники<select data-project-profile="hasEmployees"><option value="">Не указано</option><option value="yes">Есть</option><option value="no">Нет</option></select></label><p>1С подключать необязательно. Например, оставьте Тэкса и Нейлу, если нужны только налоги и управленческий учёт.</p></div><div class="project-agent-grid">${agents.map(([name, role]) => `<article class="project-agent"><div class="project-agent-title"><div class="avatar-placeholder">${name.slice(0,1)}</div><div><strong>${name}</strong><small>${role}</small></div><label class="switch-label"><input type="checkbox" data-project-agent="${name}" ${setup.agents.includes(name) ? "checked" : ""}><span>В команде</span></label></div><div class="project-agent-connection"><label><input type="checkbox" data-agent-onec="${name}" ${setup.oneCAgents.includes(name) ? "checked" : ""} ${setup.agents.includes(name) ? "" : "disabled"}> Дать доступ к 1С</label><small>Подключение 1С общее, доступ у каждого сотрудника включается отдельно</small></div></article>`).join("")}</div><p class="muted project-hint">Параметры относятся только к текущему проекту и сохраняются в этом рабочем месте.</p>`;
+    card.innerHTML = `<div class="setup-heading"><div><h2>Команда этого проекта</h2><p>Выберите нужные участки. У каждого сотрудника свой доступ к интеграциям.</p></div><span class="optional-badge">Под ваш бизнес</span></div><div class="project-profile-fields"><label>Тип бизнеса<select data-project-profile="businessType"><option value="">Выберите</option><option>ИП</option><option>ООО</option></select></label><label>Сотрудники<select data-project-profile="hasEmployees"><option value="">Не указано</option><option value="yes">Есть</option><option value="no">Нет</option></select></label><p>1С подключать необязательно. Например, оставьте Тэкса и Нейлу, если нужны только налоги и управленческий учёт.</p></div><div class="project-agent-grid">${agents.map(([name, role]) => `<article class="project-agent"><div class="project-agent-title">${avatarFor(name)}<div><strong>${name}</strong><small>${role}</small></div><label class="switch-label"><input type="checkbox" data-project-agent="${name}" ${setup.agents.includes(name) ? "checked" : ""}><span>В команде</span></label></div><div class="project-agent-connection"><label><input type="checkbox" data-agent-onec="${name}" ${setup.oneCAgents.includes(name) ? "checked" : ""} ${setup.agents.includes(name) ? "" : "disabled"}> Дать доступ к 1С</label><small>Подключение 1С общее, доступ у каждого сотрудника включается отдельно</small></div></article>`).join("")}</div><p class="muted project-hint">Параметры относятся только к текущему проекту и сохраняются в этом рабочем месте.</p>`;
     const saved = readSetup();
     card.querySelector('[data-project-profile="businessType"]').value = saved.businessType || "";
     card.querySelector('[data-project-profile="hasEmployees"]').value = saved.hasEmployees === true ? "yes" : saved.hasEmployees === false ? "no" : "";
@@ -69,6 +70,30 @@
       row.hidden = !row.textContent.toLocaleLowerCase("ru-RU").includes(query) || Boolean(kind && row.dataset.chatKind !== kind);
     });
   }
+  function linkifyChatMessages(root) {
+    root.querySelectorAll(".chat-message p:not([data-links-ready])").forEach(paragraph => {
+      paragraph.dataset.linksReady = "true";
+      const source = paragraph.textContent || "";
+      const pattern = /https?:\/\/[^\s]+/g;
+      let cursor = 0;
+      const fragment = document.createDocumentFragment();
+      for (const match of source.matchAll(pattern)) {
+        const raw = match[0];
+        const clean = raw.replace(/[),.;!?]+$/, "");
+        fragment.append(document.createTextNode(source.slice(cursor, match.index)));
+        try {
+          const url = new URL(clean);
+          const link = document.createElement("a");
+          link.href = url.href; link.target = "_blank"; link.rel = "noopener"; link.textContent = clean;
+          fragment.append(link);
+          fragment.append(document.createTextNode(raw.slice(clean.length)));
+          cursor = match.index + raw.length;
+        } catch { fragment.append(document.createTextNode(raw)); cursor = match.index + raw.length; }
+      }
+      fragment.append(document.createTextNode(source.slice(cursor)));
+      paragraph.replaceChildren(fragment);
+    });
+  }
 
   function decorate() {
     const screen = document.querySelector("#screen");
@@ -80,6 +105,7 @@
       shell.classList.toggle("director-chat", selected === "Зам");
       shell.classList.toggle("agent-chat", Boolean(selected && selected !== "Зам"));
       const panel = shell.querySelector(".chat-panel");
+      if (panel) linkifyChatMessages(panel);
       shell.querySelector(".process-list")?.remove();
       makeChatList(shell, selected);
       const heading = panel?.querySelector(".chat-topbar, .ledger-heading");
@@ -154,6 +180,8 @@
       const name = event.target.dataset.projectAgent;
       state.agents = event.target.checked ? [...new Set([...state.agents, name])] : state.agents.filter(agent => agent !== name);
       if (!event.target.checked) state.oneCAgents = state.oneCAgents.filter(agent => agent !== name);
+      const accessToggle = document.querySelector(`[data-agent-onec="${name}"]`);
+      if (accessToggle) { accessToggle.disabled = !event.target.checked; if (!event.target.checked) accessToggle.checked = false; }
     } else if (event.target.dataset.agentOnec) {
       const name = event.target.dataset.agentOnec;
       state.oneCAgents = event.target.checked ? [...new Set([...state.oneCAgents, name])] : state.oneCAgents.filter(agent => agent !== name);
