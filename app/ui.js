@@ -30,6 +30,10 @@ let selectedPeriod = "";
 let activities = [];
 let agentChats = {};
 let cashAuditRunning = false;
+let clientPreviewProjectId = null;
+let expandedClientProjectId = null;
+const clientProjectsKey = "opora-accounting:client-projects:v1";
+const demoClientProject = {id:"demo-project", name:"Тестовый проект «Вектор»", email:"client-demo@example.ru", agents:["Кэш","Нейла"], integrations:["Google Диск"]};
 
 // Оригинальные кляксы из дизайн-превью ИИ-бухгалтерии.
 // Это не новая иллюстрация: контуры и палитра перенесены без изменений.
@@ -447,6 +451,7 @@ function connectionsPage() {
     <nav class="subnav settings-tabs" aria-label="Разделы настроек">
       <a href="#connections" ${location.hash === "#connections" ? 'aria-current="page"' : ""}>Подключение 1С</a>
       <a href="#regulations" ${location.hash === "#regulations" ? 'aria-current="page"' : ""}>Регламенты и агенты</a>
+      <a href="#projects" ${location.hash === "#projects" ? 'aria-current="page"' : ""}>Проекты</a>
     </nav>
     <header class="hero compact-hero">
       <div><h1>Подключение 1С</h1><p>Один канал обмена для 1С:Фреш и локальной базы</p></div>
@@ -499,11 +504,53 @@ function regulationsPage() {
     <nav class="subnav settings-tabs" aria-label="Разделы настроек">
       <a href="#connections">Подключение 1С</a>
       <a href="#regulations" aria-current="page">Регламенты и агенты</a>
+      <a href="#projects">Проекты</a>
     </nav>
     <header class="hero compact-hero"><div><h1>Регламенты и агенты</h1><p>Инструкции сотрудников и ссылки на их рабочие регламенты</p></div></header>
     <section class="card regulation-links" aria-label="Регламенты сотрудников">
       ${agents.map(agent => `<article class="regulation-link-row">${agentAvatar(agent.name, "regulation-avatar")}<div><h2>${escapeHtml(agent.name)}</h2><p>${escapeHtml(agent.role)}</p></div>${agent.url ? `<a class="button secondary" href="${agent.url}" target="_blank" rel="noopener">${agent.label}</a>` : '<span class="muted">Ссылка будет добавлена</span>'}</article>`).join("")}
     </section>`;
+}
+
+
+function readClientProjects() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(clientProjectsKey) || "null");
+    return Array.isArray(saved) && saved.length ? saved : [{...demoClientProject, agents:[...demoClientProject.agents], integrations:[...demoClientProject.integrations]}];
+  } catch {
+    return [{...demoClientProject, agents:[...demoClientProject.agents], integrations:[...demoClientProject.integrations]}];
+  }
+}
+
+function projectsPage() {
+  const projects = readClientProjects();
+  const project = projects.find(item => item.id === clientPreviewProjectId);
+  const tabs = `<nav class="subnav settings-tabs" aria-label="Разделы настроек"><a href="#connections">Подключение 1С</a><a href="#regulations">Регламенты и агенты</a><a href="#projects" aria-current="page">Проекты</a></nav>`;
+  if (project) {
+    return `
+      <div class="breadcrumb">Настройки / Проекты / Вид клиента</div>${tabs}
+      <header class="hero compact-hero"><div><h1>${escapeHtml(project.name)}</h1><p>Предпросмотр кабинета клиента · ${escapeHtml(project.email)}</p></div><button class="secondary" id="project-view-back">Вернуться к проектам</button></header>
+      <section class="client-preview-shell">
+        <div class="client-preview-brand"><span class="mark spiral" aria-hidden="true"><i></i><i></i><i></i></span><strong>ИИ Бухгалтерия</strong></div>
+        <h2>Рабочее пространство</h2><p class="muted">Клиент видит только выданные ему разделы и может передавать рабочие материалы.</p>
+        <div class="client-preview-agents">${project.agents.map(name => { const employee=employees.find(item=>item.name===name); return employee ? `<article>${agentAvatar(name,"setup-avatar")}<span><strong>${escapeHtml(name)}</strong><small>${escapeHtml(employee.role)}</small></span></article>` : ""; }).join("") || '<p class="muted">Агенты пока не подключены.</p>'}</div>
+        <section class="client-preview-materials"><h3>Рабочие материалы</h3><p>Передайте документы и данные для работы выбранных сотрудников.</p><span class="optional-badge">Предпросмотр интерфейса</span></section>
+      </section>
+      <p class="muted project-prototype-note">Это тестовый вид. Кабинет и доступы клиента пока не создаются в Firebase.</p>`;
+  }
+  return `
+    <div class="breadcrumb">Настройки</div>${tabs}
+    <header class="hero compact-hero"><div><h1>Проекты клиентов</h1><p>Для каждого клиента настраиваются свои агенты и интеграции.</p></div></header>
+    <section class="card projects-create"><div><h2>Добавить клиента</h2><p class="muted">Создайте проект и настройте его команду.</p></div>
+      <form id="project-create-form"><label>Название проекта<input name="projectName" maxlength="120" placeholder="Например, ООО «Вектор»" required></label><label>Почта клиента<input name="clientEmail" type="email" placeholder="client@example.ru" required></label><button type="submit">Добавить проект</button></form>
+    </section>
+    <section class="projects-list" aria-label="Проекты клиентов">${projects.map(item => `
+      <article class="card project-card">
+        <div class="project-card-heading"><div><span class="optional-badge">${item.id === "demo-project" ? "Тестовый проект" : "Черновик проекта"}</span><h2>${escapeHtml(item.name)}</h2><p class="muted">${escapeHtml(item.email)}</p></div><div class="project-card-actions"><button class="secondary" data-project-settings="${escapeHtml(item.id)}">${expandedClientProjectId === item.id ? "Свернуть настройки" : "Настроить проект"}</button><button data-project-view="${escapeHtml(item.id)}">Вид клиента</button></div></div>
+        <div class="project-summary"><span>Агенты: ${item.agents.length ? escapeHtml(item.agents.join(", ")) : "не выбраны"}</span><span>Интеграции: ${item.integrations.length ? escapeHtml(item.integrations.join(", ")) : "не выбраны"}</span></div>
+        ${expandedClientProjectId === item.id ? `<div class="project-editor"><section><h3>Агенты проекта</h3>${employees.filter(e=>e.name!=="Зам").map(e=>`<label class="project-option"><input type="checkbox" data-client-agent="${escapeHtml(item.id)}" value="${escapeHtml(e.name)}" ${item.agents.includes(e.name)?"checked":""}><span>${agentAvatar(e.name,"setup-avatar")}<span><strong>${escapeHtml(e.name)}</strong><small>${escapeHtml(e.role)}</small></span></span></label>`).join("")}</section><section><h3>Интеграции</h3>${["1С","Google Диск","ЭДО","Банк","ФНС"].map(integration=>`<label class="project-integration"><input type="checkbox" data-client-integration="${escapeHtml(item.id)}" value="${integration}" ${item.integrations.includes(integration)?"checked":""}><span>${integration}</span><small>${integration==="1С"?"Подключение настраивает администратор":"Доступ включается отдельно для проекта"}</small></label>`).join("")}</section></div><p class="project-prototype-note">Настройки пока сохраняются в этом браузере. Приглашение по почте и реальные интеграции ещё не включены.</p>` : ""}
+      </article>`).join("")}</section>
+    <section class="project-test-view"><div><h2>Проверить клиентский экран</h2><p class="muted">Тестовый проект уже добавлен. Нажмите «Вид клиента», чтобы увидеть доступные разделы.</p></div><button class="secondary" data-project-view="demo-project">Открыть тестовый вид клиента</button></section>`;
 }
 
 function auditReportHTML(report) {
@@ -562,10 +609,11 @@ async function runCashAudit(start, end) {
 }
 
 function render() {
-  const conversations = {home: "Зам", neila: "Кэш", "neila-chat": "Кэш", marta: "Док", "marta-chat": "Док", finance: "Нейла", "finance-chat": "Нейла", lev: "ЗУП", "lev-chat": "ЗУП", rita: "Тэкс", "rita-chat": "Тэкс", "team-chat": "Зам"};
+  const conversations = {home: "Зам", neila: "Кэш", "neila-chat": "Кэш", marta: "Док", "marta-chat": "Док", finance: "Нейла", "finance-chat": "Нейла", lev: "ЗУП", "lev-chat": "ЗУП", rita: "Тэкс", "rita-chat": "Тэкс", "team-chat": "Команда"};
   const route = location.hash.slice(1) || "home";
   const selectedChat = conversations[route];
   const employee = employees.find(item => item.name === selectedChat);
+  const selectedLabel = selectedChat === "Команда" ? "Общий чат" : selectedChat;
   document.querySelectorAll(".sidebar nav a").forEach(link => {
     link.toggleAttribute("aria-current", link.hash === `#${route}` || (route.startsWith("neila-") && link.hash === "#neila") || (["finance-chat", "finance"].includes(route) && link.hash === "#finance"));
     if (link.hasAttribute("aria-current")) link.setAttribute("aria-current", "page");
@@ -583,27 +631,38 @@ function render() {
     const checked = connectionState.checkedAt ? new Date(connectionState.checkedAt).toLocaleString("ru-RU") : "нет свежей проверки";
     screen.innerHTML = `<section class="messenger ${selectedChat === "Зам" ? "" : "individual"}">
       ${selectedChat === "Зам" ? `<aside class="card process-list"><h2>Процессы команды</h2>${primary.map(e => `<article class="agent-brief"><a class="profile" href="${e.href}">${agentAvatar(e.name, "nav-avatar")}<strong>${e.name}</strong><span class="employee-status ${employeeStatus(e).tone}">${employeeStatus(e).label}</span></a><p>${escapeHtml(e.role)}</p><p>${escapeHtml(employeeStatus(e).note)}</p>${tasks.filter(t => t.recipient === e.name).slice(0,3).map(t => `<p>${escapeHtml(t.text)} · ${escapeHtml(({working:"Выполняется",completed:"Результат готов",new:"Ожидает запуска",error:"Не выполнено",partial:"Частичный результат"})[t.status] || t.status)}</p>`).join("")}</article>`).join("")}</aside>` : ""}
-      <section class="card chat-panel"><header class="ledger-heading"><div class="profile">${agentAvatar(selectedChat, "chat-avatar")}<div><h2>${selectedChat}</h2><p>${selectedChat === "Кэш" ? "Банк и касса · контроль 50 / 51 / 55 / 57" : selectedChat === "Нейла" ? "Управленческий учёт" : selectedChat === "Док" ? "Первичные документы и взаиморасчёты" : "Заместитель главного бухгалтера"}</p></div></div></header>
+      <section class="card chat-panel"><header class="ledger-heading"><div class="profile">${agentAvatar(selectedChat === "Команда" ? "Зам" : selectedChat, "chat-avatar")}<div><h2>${selectedLabel}</h2><p>${selectedChat === "Команда" ? "Общий чат команды" : selectedChat === "Кэш" ? "Банк и касса · контроль 50 / 51 / 55 / 57" : selectedChat === "Нейла" ? "Управленческий учёт" : selectedChat === "Док" ? "Первичные документы и взаиморасчёты" : selectedChat === "ЗУП" ? "Зарплата и кадры" : selectedChat === "Тэкс" ? "Налоги и отчётность" : "Заместитель главного бухгалтера"}</p></div></div></header>
       ${selectedChat === "Кэш" ? `<a class="connection-strip" href="#connections"><strong>${status}</strong><span>Проверено: ${escapeHtml(checked)}</span><small>${escapeHtml(connectionState.error || "Проверка каждый час, пока рабочий сервис запущен")}</small></a>` : ""}
       ${selectedChat === "Нейла" ? `<div class="agent-context"><span>ДДС</span><span>ОПиУ</span><span>Платёжный календарь</span><small>${escapeHtml(employee?.note || "")}</small></div>` : ""}
       ${selectedChat === "Кэш" ? `<form id="cash-audit" class="audit-launch"><label>С <input name="start" type="date" value="${new Date().getFullYear()}-01-01" required></label><label>По <input name="end" type="date" value="${new Date().toLocaleDateString('sv-SE')}" required></label><button ${cashAuditRunning ? "disabled" : ""}>${cashAuditRunning ? "Кэш читает 1С…" : "Проверить счёт 51"}</button></form><p class="muted audit-note">Результат появится здесь. Сверка с банковской выпиской требует отдельного источника банка; отсутствие дебета само по себе не доказывает ошибку.</p>` : ""}
-      <div class="chat-stream" aria-live="polite">${(agentChats[selectedChat] || []).map(m => `<article class="chat-message ${m.from === "user" ? "from-user" : "from-agent"}"><strong>${m.from === "user" ? "Вы" : selectedChat}</strong><p>${escapeHtml(m.text)}</p>${m.report ? auditReportHTML(m.report) : ""}</article>`).join("") || '<p class="muted">Напишите поручение. Здесь будут переписка, этапы проверки и результат.</p>'}</div>
-      <form id="workspace-chat" data-agent="${selectedChat}" class="ledger-tools"><input name="message" required maxlength="4000" placeholder="Написать сотруднику…" aria-label="Сообщение"><button>Отправить</button></form></section></section>`;
+      <div class="chat-stream" aria-live="polite">${(agentChats[selectedChat] || []).map(m => `<article class="chat-message ${m.from === "user" ? "from-user" : "from-agent"}"><strong>${m.from === "user" ? "Вы" : selectedChat === "Команда" ? (m.author || "Команда") : selectedChat}</strong><p>${escapeHtml(m.text)}</p>${m.report ? auditReportHTML(m.report) : ""}</article>`).join("") || '<p class="muted">Напишите поручение. Здесь будут переписка, этапы проверки и результат.</p>'}</div>
+      <form id="workspace-chat" data-agent="${selectedChat}" class="ledger-tools"><input name="message" required maxlength="4000" placeholder="${selectedChat === "Команда" ? "Написать в общий чат…" : "Написать сотруднику…"}" aria-label="Сообщение"><button>Отправить</button></form></section></section>`;
     renderAccount();
     return;
   }
-  const page = ["team", "team-chat", "bank", "analytics", "connections", "regulations", "approvals", "neila", "neila-bank", "neila-cash", "neila-control", "neila-tasks", "neila-archive", "neila-history", "finance", "finance-chat", "marta", "marta-chat", "lev", "lev-chat", "rita", "rita-chat"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
+  const page = ["team", "team-chat", "bank", "analytics", "connections", "regulations", "projects", "approvals", "neila", "neila-bank", "neila-cash", "neila-control", "neila-tasks", "neila-archive", "neila-history", "finance", "finance-chat", "marta", "marta-chat", "lev", "lev-chat", "rita", "rita-chat"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
   document.querySelectorAll("nav a").forEach(link => {
     const neilaActive = page.startsWith("neila-") && link.hash === "#neila";
     if (link.hash === `#${page}` || neilaActive) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
-  document.querySelector(".settings-link")?.toggleAttribute("aria-current", ["connections", "regulations"].includes(page));
-  screen.innerHTML = page === "bank" || page === "neila-bank" ? bankPage("51") : page === "neila-cash" ? bankPage("50") : page === "analytics" || page === "neila-control" ? analyticsPage() : page === "approvals" ? approvalsPage() : page === "neila-tasks" ? neilaTasksPage() : page === "neila-archive" ? neilaArchivePage() : page === "neila-history" ? neilaHistoryPage() : page === "neila" ? neilaHub() : page === "connections" ? connectionsPage() : page === "regulations" ? regulationsPage() : ["marta","lev","rita"].includes(page) ? agentWorkspaceChat(({marta:"Док",lev:"ЗУП",rita:"Тэкс"})[page]) : nonBank(page);
+  document.querySelector(".settings-link")?.toggleAttribute("aria-current", ["connections", "regulations", "projects"].includes(page));
+  document.body.classList.toggle("settings-mode", ["connections", "regulations", "projects"].includes(page));
+  screen.innerHTML = page === "bank" || page === "neila-bank" ? bankPage("51") : page === "neila-cash" ? bankPage("50") : page === "analytics" || page === "neila-control" ? analyticsPage() : page === "approvals" ? approvalsPage() : page === "neila-tasks" ? neilaTasksPage() : page === "neila-archive" ? neilaArchivePage() : page === "neila-history" ? neilaHistoryPage() : page === "neila" ? neilaHub() : page === "connections" ? connectionsPage() : page === "regulations" ? regulationsPage() : page === "projects" ? projectsPage() : ["marta","lev","rita"].includes(page) ? agentWorkspaceChat(({marta:"Док",lev:"ЗУП",rita:"Тэкс"})[page]) : nonBank(page);
   renderAccount();
 }
 
 screen.addEventListener("submit", async event => {
+  if (event.target.id === "project-create-form") {
+    event.preventDefault();
+    const data = new FormData(event.target);
+    const projects = readClientProjects();
+    projects.push({id:crypto.randomUUID(), name:String(data.get("projectName")).trim(), email:String(data.get("clientEmail")).trim(), agents:[], integrations:[]});
+    localStorage.setItem(clientProjectsKey, JSON.stringify(projects));
+    expandedClientProjectId = projects.at(-1).id;
+    render();
+    return;
+  }
   if (event.target.id === "cash-audit") {
     event.preventDefault();
     const data = new FormData(event.target);
@@ -615,6 +674,13 @@ screen.addEventListener("submit", async event => {
     const agent = event.target.dataset.agent;
     const message = new FormData(event.target).get("message").trim();
     if (!message) return;
+    if (agent === "Команда") {
+      agentChats.Команда = [...(agentChats.Команда || []), {from:"user", text:message}];
+      saveAgentChats();
+      logActivity(`Сообщение в общем чате: ${message}`);
+      render();
+      return;
+    }
     agentChats[agent] = [...(agentChats[agent] || []), {from:"user", text:message}];
     saveAgentChats();
     saveTasks([{id:crypto.randomUUID(),recipient:agent,text:message,status:"new",createdAt:new Date().toISOString()}, ...tasks]);
@@ -797,6 +863,9 @@ async function toggleVoiceRecording() {
 screen.addEventListener("click", event => {
   const button = event.target.closest("button");
   if (!button) return;
+  if (button.dataset.projectView) { clientPreviewProjectId = button.dataset.projectView; render(); return; }
+  if (button.id === "project-view-back") { clientPreviewProjectId = null; render(); return; }
+  if (button.dataset.projectSettings) { expandedClientProjectId = expandedClientProjectId === button.dataset.projectSettings ? null : button.dataset.projectSettings; render(); return; }
   if (button.id === "upload") screen.querySelector("#file").click();
   if (button.id === "demo") importStatement(async () => {
     const response = await fetch("examples/vypiska.csv");
@@ -824,6 +893,27 @@ screen.addEventListener("click", event => {
   }
   if (button.id === "clear-selection") { selectedRows.clear(); render(); }
   if (button.id === "clear-period") { selectedPeriod = ""; render(); }
+});
+
+
+screen.addEventListener("change", event => {
+  const agentBox = event.target.closest("[data-client-agent]");
+  const integrationBox = event.target.closest("[data-client-integration]");
+  if (!agentBox && !integrationBox) return;
+  const projectId = (agentBox || integrationBox).dataset.clientAgent || (agentBox || integrationBox).dataset.clientIntegration;
+  const projects = readClientProjects().map(project => {
+    if (project.id !== projectId) return project;
+    if (agentBox) {
+      const agents = new Set(project.agents);
+      agentBox.checked ? agents.add(agentBox.value) : agents.delete(agentBox.value);
+      return {...project, agents:[...agents]};
+    }
+    const integrations = new Set(project.integrations);
+    integrationBox.checked ? integrations.add(integrationBox.value) : integrations.delete(integrationBox.value);
+    return {...project, integrations:[...integrations]};
+  });
+  localStorage.setItem(clientProjectsKey, JSON.stringify(projects));
+  render();
 });
 
 async function reconcileWith1C(button) {
