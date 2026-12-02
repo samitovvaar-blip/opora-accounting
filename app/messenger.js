@@ -11,6 +11,7 @@
   ];
   const escape = value => String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
   let currentChatFilter = "all";
+  let currentChatFolder = "Команда";
   const avatarFor = name => document.querySelector(`.sidebar nav a[data-agent="${name}"] .agent-avatar`)?.outerHTML || `<div class="avatar-placeholder">${name.slice(0,1)}</div>`;
   const readSetup = () => {
     try { return JSON.parse(localStorage.getItem(projectKey)) || {agents: agents.map(a => a[0]), oneCAgents: []}; }
@@ -48,15 +49,16 @@
     const list = document.createElement("aside");
     list.className = "chat-list card";
     list.setAttribute("aria-label", "Список чатов");
-    const groupsHTML = groups.map(group => `<section class="chat-group"><h2 class="chat-group-title">${escape(group.title)}</h2>${group.rows.map(row => {
+    const groupsHTML = groups.map(group => `<section class="chat-group" data-chat-folder="${escape(group.title)}"><h2 class="chat-group-title">${escape(group.title)}</h2>${group.rows.map(row => {
       const source = navItems.find(a => a.dataset.agent === (row.avatar || row.name));
       const avatar = row.name === "Команда" ? `<span class="common-chat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 5.5h12.5a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3H12l-4.5 3v-3H5a3 3 0 0 1-3-3v-5a3 3 0 0 1 3-3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="8" cy="11" r="1" fill="currentColor"/><circle cx="12" cy="11" r="1" fill="currentColor"/><circle cx="16" cy="11" r="1" fill="currentColor"/></svg></span>` : source?.querySelector(".agent-avatar")?.outerHTML || `<span class="agent-avatar list-avatar"><span>${escape(row.label.slice(0,1))}</span></span>`;
       const enabled = ["Команда","Зам"].includes(row.name) || project.agents.includes(row.name);
       const status = row.name === "Команда" ? "Общий чат и важные события" : row.name !== "Зам" && !enabled ? "Не включён в проект" : source?.querySelector(".nav-status")?.textContent || (row.name === "Зам" ? "Обзор команды" : "Почти готово");
       return `<a class="chat-list-row ${selected === row.name ? "selected" : ""} ${enabled ? "" : "not-in-project"}" data-chat-name="${escape(row.name)}" data-chat-kind="${row.kind}" href="${row.href}">${avatar}<span class="chat-list-copy"><strong>${escape(row.label)}</strong><small>${escape(row.role)}</small><span class="chat-preview">${escape(status)}</span></span><span class="chat-list-meta"><i class="status-dot ${row.name === "Зам" || enabled && /готов|работает/i.test(status) ? "ready" : "building"}" title="${escape(status)}"></i></span></a>`;
     }).join("")}</section>`).join("");
-    list.innerHTML = `<header class="chat-list-head"><a class="brand" href="#home"><span class="mark spiral" aria-hidden="true"><i></i><i></i><i></i></span><span>ИИ<small>Бухгалтерия</small></span></a><button type="button" class="icon-button" data-menu-open aria-label="Открыть меню">☰</button></header><label class="chat-search"><span>⌕</span><input id="chat-search" type="search" placeholder="Поиск по чатам" aria-label="Поиск по чатам"></label><div class="chat-list-scroll">${groupsHTML}</div><footer class="chat-list-footer"><span>Подключения проекта</span><a href="#connections"><i class="status-dot ${/подключена/i.test(connection) ? "ready" : "building"}"></i>${escape(connection)}</a><a href="#connections">Настроить агенты и интеграции →</a></footer>`;
+    list.innerHTML = `<header class="chat-list-head"><a class="brand" href="#home"><span class="mark spiral" aria-hidden="true"><i></i><i></i><i></i></span><span>ИИ<small>Бухгалтерия</small></span></a><button type="button" class="icon-button" data-menu-open aria-label="Открыть меню">☰</button></header><label class="chat-search"><span>⌕</span><input id="chat-search" type="search" placeholder="Поиск по чатам" aria-label="Поиск по чатам"></label><nav class="chat-folder-tabs" aria-label="Папки чатов" role="tablist">${groups.map((group,index) => `<button type="button" class="chat-folder-tab" role="tab" aria-selected="${index === 0}" data-chat-folder-select="${escape(group.title)}">${escape(group.title)}</button>`).join("")}</nav><div class="chat-list-scroll">${groupsHTML}</div><footer class="chat-list-footer"><span>Подключения проекта</span><a href="#connections"><i class="status-dot ${/подключена/i.test(connection) ? "ready" : "building"}"></i>${escape(connection)}</a><a href="#connections">Настроить агенты и интеграции →</a></footer>`;
     shell.prepend(list);
+    applyChatFilters();
   }
 
   function injectProjectSetup(screen) {
@@ -80,7 +82,11 @@
       row.hidden = !row.textContent.toLocaleLowerCase("ru-RU").includes(query);
     });
     document.querySelectorAll(".chat-group").forEach(group => {
-      group.hidden = ![...group.querySelectorAll(".chat-list-row")].some(row => !row.hidden);
+      const hasResults = [...group.querySelectorAll(".chat-list-row")].some(row => !row.hidden);
+      group.hidden = group.dataset.chatFolder !== currentChatFolder || !hasResults;
+    });
+    document.querySelectorAll("[data-chat-folder-select]").forEach(button => {
+      button.setAttribute("aria-selected", String(button.dataset.chatFolderSelect === currentChatFolder));
     });
   }
   function linkifyChatMessages(root) {
@@ -164,6 +170,8 @@
     if (event.target.closest("[data-close-menu]")) document.querySelector("#messenger-menu")?.close();
     if (event.target.closest("[data-close-menu]")) document.querySelector("#messenger-menu")?.close();
     if (event.target.closest("[data-chat-back]")) location.hash = "home";
+    const folder = event.target.closest("[data-chat-folder-select]");
+    if (folder) { currentChatFolder = folder.dataset.chatFolderSelect; applyChatFilters(); }
     const filter = event.target.closest("[data-chat-filter]");
     if (filter) {
       currentChatFilter = filter.dataset.chatFilter;
