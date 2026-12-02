@@ -29,6 +29,7 @@ let agentActivity = {Нейла: "idle"};
 let selectedPeriod = "";
 let activities = [];
 let agentChats = {};
+let cashAuditRunning = false;
 
 // Оригинальные кляксы из дизайн-превью ИИ-бухгалтерии.
 // Это не новая иллюстрация: контуры и палитра перенесены без изменений.
@@ -52,7 +53,7 @@ const employees = [
   {name: "Док", role: "Документы и расчёты", status: "Почти готов", note: "Первичка, взаиморасчёты и акты сверки.", href: "#marta", avatar: "Д", point: "60 · 62 · 76"},
   {name: "Пэй", role: "Зарплата и кадры", status: "Сбор регламентов", note: "Зарплата, НДФЛ, взносы и кадры.", href: "#lev", avatar: "П", point: "70 · НДФЛ · кадры"},
   {name: "Тэкс", role: "Налоги и отчётность", status: "Сбор регламентов", note: "Налоги, декларации и сроки.", href: "#rita", avatar: "Т", point: "68 · отчётность"},
-  {name: "Нейла", role: "Управленческий учёт", status: "В разработке", note: "ДДС, ОПиУ, платёжный календарь и показатели.", href: "#team-chat", avatar: "Н", point: "ДДС · ОПиУ"},
+  {name: "Нейла", role: "Управленческий учёт", status: "В разработке", note: "ДДС, ОПиУ, платёжный календарь и показатели.", href: "#finance", avatar: "Н", point: "ДДС · ОПиУ"},
 ];
 
 const agentProfiles = {
@@ -121,7 +122,7 @@ function employeeStatus(employee) {
     if (openTasks) return {label: `Новая задача · ${openTasks}`, tone: "attention", note: "Ожидает запуска функционального модуля."};
     return {label: "В разработке", tone: "building", note: "Функциональный модуль ещё не включён."};
   }
-  if (agentActivity.Нейла === "working") return {label: "Работает в 1С", tone: "working", note: "Читает и сверяет документы; проведение и корректировки выполняются только по согласованной заявке."};
+  if (cashAuditRunning || agentActivity.Нейла === "working") return {label: "Работает в 1С", tone: "working", note: "Читает и сверяет документы; проведение и корректировки выполняются только по согласованной заявке."};
   if (connectionState.status === "error") return {label: "Ошибка подключения", tone: "error", note: "Нужно проверить подключение к 1С."};
   const review = operations.filter(row => ["review", "unknown"].includes(row.status) || row.syncState === "missing").length;
   if (review) return {label: `Ждёт решения · ${review}`, tone: "attention", note: "Есть операции, требующие решения бухгалтера."};
@@ -179,7 +180,10 @@ function renderAccount() {
 }
 
 async function refreshConnectionStatus() {
-  if (!["localhost", "127.0.0.1"].includes(location.hostname)) return;
+  if (!["localhost", "127.0.0.1"].includes(location.hostname)) {
+    connectionState = {status:"error", error:"На GitHub Pages рабочий сервис 1С недоступен. Откройте локальное рабочее место для проверки базы."};
+    render(); return;
+  }
   try {
     const response = await fetch("/api/1c/status", {cache: "no-store"});
     if (!response.ok) return;
@@ -187,7 +191,8 @@ async function refreshConnectionStatus() {
     // Статус подключения влияет на действия Нейлы и ссылку в 1С на всех её вкладках.
     render();
   } catch {
-    // Статус останется локальным, если защищённый сервис ещё не запущен.
+    connectionState = {status:"error", error:"Рабочий сервис недоступен"};
+    render();
   }
 }
 
@@ -468,11 +473,81 @@ function connectionsPage() {
     </section>`;
 }
 
+function auditReportHTML(report) {
+  const rub = value => amounts.format(value / 100);
+  return `<div class="audit-result"><p><strong>${escapeHtml(report.source)}</strong> · ${escapeHtml(report.start)} — ${escapeHtml(report.end)}</p>
+    <p>Последний документ: ${escapeHtml(report.latestDocumentDate || "не найден")}. Это не подтверждает полноту загрузки банка.</p>
+    <div class="audit-table"><table><thead><tr><th>Месяц / организация / счёт</th><th>На начало</th><th>Дебет</th><th>Кредит</th><th>На конец</th></tr></thead><tbody>${report.months.map(m => `<tr><th>${escapeHtml(m.month)}</th><td>${rub(m.opening)}</td><td>${rub(m.debit)}</td><td>${rub(m.credit)}</td><td>${rub(m.closing)}</td></tr>${m.accounts.map(a => `<tr><td>${escapeHtml(a.organization)}<br>${escapeHtml(a.bank)}</td><td>${rub(a.opening)}</td><td>${rub(a.debit)}</td><td>${rub(a.credit)}</td><td>${rub(a.closing)}</td></tr>`).join("")}`).join("")}</tbody></table></div>
+    <details><summary>Замечания по оборотам · ${report.warnings.length}</summary>${report.warnings.map(w => `<p>${escapeHtml(w.month)} · ${escapeHtml(w.organization)} · ${escapeHtml(w.bank)}: ${escapeHtml(w.reason)}</p>`).join("") || "По выполненным проверкам замечаний нет."}</details>
+    <details><summary>Документы для проверки · ${report.issues.length}</summary>${report.issues.map(d => `<p>${escapeHtml(d.date)} · № ${escapeHtml(d.number)} · ${rub(d.amount)} — ${escapeHtml(d.reason)}</p>`).join("") || "Непроведённых и помеченных на удаление документов не найдено."}</details>
+    <p><strong>Ещё не проверено</strong></p><ul>${report.limitations.map(l => `<li>${escapeHtml(l)}</li>`).join("")}</ul>
+    ${/^https:\/\/[^/]*1cfresh\.com\//.test(report.baseUrl) ? `<a target="_blank" rel="noopener" href="${escapeHtml(report.baseUrl)}">Открыть базу 1С</a>` : ""}</div>`;
+}
+
+function acceptCashReport(report) {
+  if ((agentChats.Кэш || []).some(m => m.report?.id === report.id)) return;
+  agentChats.Кэш = [...(agentChats.Кэш || []), {from:"agent", text:report.summary, report}];
+  saveAgentChats();
+}
+
+async function restoreCashReport() {
+  if (!["localhost", "127.0.0.1"].includes(location.hostname)) return;
+  try {
+    const response = await fetch("/api/1c/cash-audit/latest", {cache:"no-store"});
+    if (!response.ok) return;
+    const data = await response.json();
+    if (data.report) { acceptCashReport(data.report); render(); }
+  } catch { /* No fabricated result when the service is unavailable. */ }
+}
+
+async function runCashAudit(start, end) {
+  if (cashAuditRunning) return;
+  const id = crypto.randomUUID();
+  const text = `Проверить счёт 51 за ${start} — ${end}`;
+  cashAuditRunning = true;
+  saveTasks([{id,recipient:"Кэш",text,status:"working",createdAt:new Date().toISOString()}, ...tasks]);
+  agentChats.Кэш = [...(agentChats.Кэш || []), {from:"user",text}, {from:"agent",text:"Проверяю связь с 1С, читаю остатки и обороты регистра по месяцам, затем банковские документы. Учёт не изменяется."}];
+  saveAgentChats(); render();
+  try {
+    if (!["localhost", "127.0.0.1"].includes(location.hostname)) throw new Error("На GitHub Pages сервис 1С недоступен. Запустите проверку в локальном рабочем месте.");
+    const response = await fetch("/api/1c/cash-audit", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({start,end})});
+    const data = await response.json();
+    if (!response.ok || !data.report) throw new Error(data.error || "Не удалось получить отчёт 1С");
+    acceptCashReport(data.report);
+    saveTasks(tasks.map(t => t.id === id ? {...t,status:"partial",result:data.report.summary,reportId:data.report.id} : t));
+    logActivity(`Кэш: ${data.report.summary}`);
+  } catch (error) {
+    agentChats.Кэш.push({from:"agent",text:`Проверка не завершена: ${error.message}`});
+    saveAgentChats();
+    saveTasks(tasks.map(t => t.id === id ? {...t,status:"error",result:error.message} : t));
+  } finally {
+    cashAuditRunning = false;
+    await refreshConnectionStatus(); render();
+  }
+}
+
 function render() {
-  const conversations = {home: "Зам", neila: "Кэш", marta: "Док", finance: "Нейла"};
-  const selectedChat = conversations[location.hash.slice(1) || "home"];
+  const conversations = {home: "Зам", neila: "Кэш", marta: "Док", finance: "Нейла", "team-chat": "Зам"};
+  const route = location.hash.slice(1) || "home";
+  const selectedChat = conversations[route];
+  document.querySelectorAll(".sidebar nav a").forEach(link => {
+    link.toggleAttribute("aria-current", link.hash === `#${route}` || (route.startsWith("neila-") && link.hash === "#neila"));
+    if (link.hasAttribute("aria-current")) link.setAttribute("aria-current", "page");
+    const name = link.dataset.agent;
+    if (name) link.innerHTML = `${agentAvatar(name, "nav-avatar")}<span>${name}</span>`;
+  });
   if (selectedChat) {
-    screen.innerHTML = `<section class="messenger"><aside class="card process-list"><h2>Процессы команды</h2>${employees.map(e => `<article class="agent-brief"><a href="${e.name === "Нейла" ? "#finance" : e.href}">${e.name}</a><p>${escapeHtml(employeeStatus(e).note)}</p></article>`).join("")}<a href="#connections">Подключение 1С</a></aside><section class="card chat-panel"><header class="ledger-heading"><div class="profile"><div style="width:48px;height:48px">${agentAvatar(selectedChat)}</div><h2>${selectedChat}</h2></div>${selectedChat === "Кэш" ? '<a href="#neila-control">Результаты контроля</a>' : ''}</header><div class="chat-stream">${(agentChats[selectedChat] || []).map(m => `<article class="chat-message ${m.from === "user" ? "from-user" : "from-agent"}"><strong>${m.from === "user" ? "Вы" : selectedChat}</strong><p>${escapeHtml(m.text)}</p></article>`).join("") || '<p class="muted">Напишите поручение. Здесь сохраняются переписка и результаты работы.</p>'}</div><form id="workspace-chat" data-agent="${selectedChat}" class="ledger-tools"><input name="message" required placeholder="Написать сотруднику…" aria-label="Сообщение"><button>Отправить</button></form></section></section>`;
+    const primary = employees.filter(e => ["Кэш", "Док", "Нейла"].includes(e.name));
+    const connected = connectionState.status === "connected";
+    const status = connected ? "1С подключена" : connectionState.status === "error" ? "Ошибка подключения 1С" : "1С ещё не проверена";
+    const checked = connectionState.checkedAt ? new Date(connectionState.checkedAt).toLocaleString("ru-RU") : "нет свежей проверки";
+    screen.innerHTML = `<section class="messenger ${selectedChat === "Зам" ? "" : "individual"}">
+      ${selectedChat === "Зам" ? `<aside class="card process-list"><h2>Процессы команды</h2>${primary.map(e => `<article class="agent-brief"><a class="profile" href="${e.name === "Нейла" ? "#finance" : e.href}">${agentAvatar(e.name, "nav-avatar")}<strong>${e.name}</strong></a><p>${escapeHtml(e.role)}</p><p>${escapeHtml(employeeStatus(e).note)}</p>${tasks.filter(t => t.recipient === e.name).slice(0,3).map(t => `<p>${escapeHtml(t.text)} · ${escapeHtml(({working:"Выполняется",completed:"Результат готов",new:"Ожидает запуска",error:"Не выполнено",partial:"Частичный результат"})[t.status] || t.status)}</p>`).join("")}</article>`).join("")}</aside>` : ""}
+      <section class="card chat-panel"><header class="ledger-heading"><div class="profile">${agentAvatar(selectedChat, "chat-avatar")}<div><h2>${selectedChat}</h2><p>${selectedChat === "Кэш" ? "Банк и касса · контроль 50 / 51 / 55 / 57" : selectedChat === "Нейла" ? "Управленческий учёт" : selectedChat === "Док" ? "Первичные документы и взаиморасчёты" : "Заместитель главного бухгалтера"}</p></div></div></header>
+      <a class="connection-strip" href="#connections"><strong>${status}</strong><span>Проверено: ${escapeHtml(checked)}</span><small>${escapeHtml(connectionState.error || "Проверка каждый час, пока рабочий сервис запущен")}</small></a>
+      ${selectedChat === "Кэш" ? `<form id="cash-audit" class="audit-launch"><label>С <input name="start" type="date" value="${new Date().getFullYear()}-01-01" required></label><label>По <input name="end" type="date" value="${new Date().toLocaleDateString('sv-SE')}" required></label><button ${cashAuditRunning ? "disabled" : ""}>${cashAuditRunning ? "Кэш читает 1С…" : "Проверить счёт 51"}</button></form><p class="muted audit-note">Результат появится здесь. Сверка с банковской выпиской требует отдельного источника банка; отсутствие дебета само по себе не доказывает ошибку.</p>` : ""}
+      <div class="chat-stream" aria-live="polite">${(agentChats[selectedChat] || []).map(m => `<article class="chat-message ${m.from === "user" ? "from-user" : "from-agent"}"><strong>${m.from === "user" ? "Вы" : selectedChat}</strong><p>${escapeHtml(m.text)}</p>${m.report ? auditReportHTML(m.report) : ""}</article>`).join("") || '<p class="muted">Напишите поручение. Здесь будут переписка, этапы проверки и результат.</p>'}</div>
+      <form id="workspace-chat" data-agent="${selectedChat}" class="ledger-tools"><input name="message" required maxlength="4000" placeholder="Написать сотруднику…" aria-label="Сообщение"><button>Отправить</button></form></section></section>`;
     renderAccount();
     return;
   }
@@ -487,6 +562,12 @@ function render() {
 }
 
 screen.addEventListener("submit", async event => {
+  if (event.target.id === "cash-audit") {
+    event.preventDefault();
+    const data = new FormData(event.target);
+    await runCashAudit(data.get("start"), data.get("end"));
+    return;
+  }
   if (event.target.id === "workspace-chat") {
     event.preventDefault();
     const agent = event.target.dataset.agent;
@@ -495,7 +576,7 @@ screen.addEventListener("submit", async event => {
     agentChats[agent] = [...(agentChats[agent] || []), {from:"user", text:message}];
     saveAgentChats();
     saveTasks([{id:crypto.randomUUID(),recipient:agent,text:message,status:"new",createdAt:new Date().toISOString()}, ...tasks]);
-    agentChats[agent].push({from:"agent",text:"Поручение сохранено в очереди. Выполнение ещё не началось."});
+    agentChats[agent].push({from:"agent",text: agent === "Кэш" ? "Поручение сохранено. Выберите период и нажмите «Проверить счёт 51». Эта кнопка запускает проверку документов; свободный диалог с ИИ ещё не подключён." : "Поручение сохранено. Исполнитель этого агента ещё не подключён; задача ожидает запуска."});
     saveAgentChats();
     render();
     return;
@@ -902,3 +983,7 @@ window.addEventListener("opora-auth", event => {
 restoreLegacyTaskResults();
 render();
 refreshConnectionStatus();
+
+restoreCashReport();
+// Poll the service's recorded heartbeat; only the backend contacts 1C hourly.
+setInterval(() => { if (!document.querySelector('#workspace-chat input:focus')) refreshConnectionStatus(); }, 60000);
