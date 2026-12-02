@@ -328,7 +328,7 @@ function taskAction(task, routine = "") {
 }
 
 function neilaTasksPage() {
-  const neilaTasks = tasks.filter(task => task.recipient === "Нейла" && task.status !== "archived");
+  const neilaTasks = tasks.filter(task => ["Кэш", "Нейла"].includes(task.recipient) && task.status !== "archived");
   const routine = ["Загрузить и сверить банковскую выписку", "Проверить остатки и движения по 50 / 51", "Разобрать неверные статьи и операции без документа"];
   return `<div class="breadcrumb"><a href="#neila">Нейла</a><span aria-hidden="true">/</span> Задачи</div><header class="hero"><div><h1>Задачи Нейлы</h1><p>Очередь поручений и регламентных проверок</p></div><div class="hero-actions">${taskButton("Нейла")}</div></header>${neilaTabs("neila-tasks")}
     <section class="task-columns"><section class="card task-list"><div class="heading"><h2>Поручения</h2><span>${neilaTasks.length}</span></div>${neilaTasks.length ? neilaTasks.map(task => `<article class="task-row"><div><strong>${escapeHtml(task.text)}</strong><small>${new Date(task.createdAt).toLocaleString("ru-RU")}${task.hasVoice ? " · голосовое" : ""}</small>${task.result ? `<p class="task-result">${escapeHtml(task.result)}</p>` : ""}</div><div class="task-actions"><span class="employee-status ${["done", "completed"].includes(task.status) ? "ready" : task.status === "working" ? "working" : "attention"}">${taskStatus(task)}</span>${taskAction(task)}</div></article>`).join("") : '<div class="empty"><strong>Нет новых поручений</strong><p>Нажмите круглый плюс, чтобы поставить задачу.</p></div>'}</section>
@@ -338,7 +338,7 @@ function neilaTasksPage() {
 }
 
 function neilaArchivePage() {
-  const archived = tasks.filter(task => task.recipient === "Нейла" && task.status === "archived");
+  const archived = tasks.filter(task => ["Кэш", "Нейла"].includes(task.recipient) && task.status === "archived");
   return `<div class="breadcrumb"><a href="#neila">Нейла</a><span aria-hidden="true">/</span> Архив поручений</div><header class="hero"><div><h1>Архив поручений</h1><p>Просмотренные результаты выполненных задач</p></div></header>${neilaTabs("neila-archive")}
     <section class="card history-list">${archived.length ? archived.map(task => `<article><strong>${escapeHtml(task.text)}</strong><small>Выполнено: ${new Date(task.completedAt || task.createdAt).toLocaleString("ru-RU")}</small><p class="task-result"><strong>Результат:</strong> ${escapeHtml(task.result || "Результат не зафиксирован.")}</p>${task.resultLink ? `<a class="history-link" target="_blank" rel="noopener" href="${escapeHtml(task.resultLink)}">Открыть 1С</a>` : ""}</article>`).join("") : '<div class="empty"><strong>Архив пока пуст</strong><p>Выполненное поручение попадёт сюда после просмотра результата.</p></div>'}</section>`;
 }
@@ -469,6 +469,13 @@ function connectionsPage() {
 }
 
 function render() {
+  const conversations = {home: "Зам", neila: "Кэш", marta: "Док", finance: "Нейла"};
+  const selectedChat = conversations[location.hash.slice(1) || "home"];
+  if (selectedChat) {
+    screen.innerHTML = `<section class="messenger"><aside class="card process-list"><h2>Процессы команды</h2>${employees.map(e => `<article class="agent-brief"><a href="${e.name === "Нейла" ? "#finance" : e.href}">${e.name}</a><p>${escapeHtml(employeeStatus(e).note)}</p></article>`).join("")}<a href="#connections">Подключение 1С</a></aside><section class="card chat-panel"><header class="ledger-heading"><div class="profile"><div style="width:48px;height:48px">${agentAvatar(selectedChat)}</div><h2>${selectedChat}</h2></div>${selectedChat === "Кэш" ? '<a href="#neila-control">Результаты контроля</a>' : ''}</header><div class="chat-stream">${(agentChats[selectedChat] || []).map(m => `<article class="chat-message ${m.from === "user" ? "from-user" : "from-agent"}"><strong>${m.from === "user" ? "Вы" : selectedChat}</strong><p>${escapeHtml(m.text)}</p></article>`).join("") || '<p class="muted">Напишите поручение. Здесь сохраняются переписка и результаты работы.</p>'}</div><form id="workspace-chat" data-agent="${selectedChat}" class="ledger-tools"><input name="message" required placeholder="Написать сотруднику…" aria-label="Сообщение"><button>Отправить</button></form></section></section>`;
+    renderAccount();
+    return;
+  }
   const page = ["team", "team-chat", "bank", "analytics", "connections", "approvals", "neila", "neila-bank", "neila-cash", "neila-control", "neila-tasks", "neila-archive", "neila-history", "marta", "marta-chat", "lev", "lev-chat", "rita", "rita-chat"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
   document.querySelectorAll("nav a").forEach(link => {
     const neilaActive = page.startsWith("neila-") && link.hash === "#neila";
@@ -480,6 +487,19 @@ function render() {
 }
 
 screen.addEventListener("submit", async event => {
+  if (event.target.id === "workspace-chat") {
+    event.preventDefault();
+    const agent = event.target.dataset.agent;
+    const message = new FormData(event.target).get("message").trim();
+    if (!message) return;
+    agentChats[agent] = [...(agentChats[agent] || []), {from:"user", text:message}];
+    saveAgentChats();
+    saveTasks([{id:crypto.randomUUID(),recipient:agent,text:message,status:"new",createdAt:new Date().toISOString()}, ...tasks]);
+    agentChats[agent].push({from:"agent",text:"Поручение сохранено в очереди. Выполнение ещё не началось."});
+    saveAgentChats();
+    render();
+    return;
+  }
   if (event.target.id === "agent-chat-form") {
     event.preventDefault();
     const form = event.target;
