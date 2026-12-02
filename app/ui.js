@@ -448,7 +448,7 @@ function settingsOverviewPage() {
   const connectionDetail = state.checkedAt ? `Проверено: ${new Date(state.checkedAt).toLocaleString("ru-RU")}` : "Проверьте доступ к базе 1С";
   const row = (href, icon, tone, title, detail, meta = "") => `<a class="settings-ios-row" href="${href}"><span class="settings-ios-icon ${tone}" aria-hidden="true">${icon}</span><span class="settings-ios-copy"><strong>${title}</strong><small>${detail}</small></span>${meta ? `<span class="settings-ios-meta">${meta}</span>` : ""}<span class="settings-ios-chevron" aria-hidden="true">›</span></a>`;
   return `
-    <main class="settings-overview">
+    <section class="settings-overview">
       <header class="settings-ios-heading"><h1>Настройки</h1><p>Рабочее пространство и команда проекта</p></header>
       <section class="settings-ios-group" aria-label="Настройки проекта">
         ${row("#connections", "⚙", "blue", "Настройки и интеграции", "Подключения и параметры проекта")}
@@ -458,7 +458,7 @@ function settingsOverviewPage() {
         ${row("#connections", "↻", "green", "Проверить подключение к 1С", connectionDetail, connectionLabel)}
         ${row("#connections", "＋", "orange", "Подключить нового агента", "Выбрать сотрудников для этого проекта")}
       </section>
-    </main>`;
+    </section>`;
 }
 
 function connectionsPage() {
@@ -666,7 +666,7 @@ function render() {
     else link.removeAttribute("aria-current");
   });
   document.querySelector(".settings-link")?.toggleAttribute("aria-current", ["settings", "connections", "regulations", "projects"].includes(page));
-  document.body.classList.toggle("settings-mode", ["connections", "regulations", "projects"].includes(page));
+  document.body.classList.toggle("settings-mode", ["settings", "connections", "regulations", "projects"].includes(page));
   screen.innerHTML = page === "settings" ? settingsOverviewPage() : page === "bank" || page === "neila-bank" ? bankPage("51") : page === "neila-cash" ? bankPage("50") : page === "analytics" || page === "neila-control" ? analyticsPage() : page === "approvals" ? approvalsPage() : page === "neila-tasks" ? neilaTasksPage() : page === "neila-archive" ? neilaArchivePage() : page === "neila-history" ? neilaHistoryPage() : page === "neila" ? neilaHub() : page === "connections" ? connectionsPage() : page === "regulations" ? regulationsPage() : page === "projects" ? projectsPage() : ["marta","lev","rita"].includes(page) ? agentWorkspaceChat(({marta:"Док",lev:"ЗУП",rita:"Тэкс"})[page]) : nonBank(page);
   renderAccount();
 }
