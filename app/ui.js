@@ -442,6 +442,25 @@ function bankPage(account = "51") {
     </section>`;
 }
 
+function settingsOverviewPage() {
+  const state = connectionState;
+  const connectionLabel = state.status === "connected" ? "Подключено" : state.status === "error" ? "Есть ошибка" : state.saved ? "Нужно проверить" : "Не подключено";
+  const connectionDetail = state.checkedAt ? `Проверено: ${new Date(state.checkedAt).toLocaleString("ru-RU")}` : "Проверьте доступ к базе 1С";
+  const row = (href, icon, tone, title, detail, meta = "") => `<a class="settings-ios-row" href="${href}"><span class="settings-ios-icon ${tone}" aria-hidden="true">${icon}</span><span class="settings-ios-copy"><strong>${title}</strong><small>${detail}</small></span>${meta ? `<span class="settings-ios-meta">${meta}</span>` : ""}<span class="settings-ios-chevron" aria-hidden="true">›</span></a>`;
+  return `
+    <main class="settings-overview">
+      <header class="settings-ios-heading"><h1>Настройки</h1><p>Рабочее пространство и команда проекта</p></header>
+      <section class="settings-ios-group" aria-label="Настройки проекта">
+        ${row("#connections", "⚙", "blue", "Настройки и интеграции", "Подключения и параметры проекта")}
+        ${row("#regulations", "▤", "purple", "Регламенты и агенты", "Правила работы и сотрудники")}
+      </section>
+      <section class="settings-ios-group" aria-label="Подключения и команда">
+        ${row("#connections", "↻", "green", "Проверить подключение к 1С", connectionDetail, connectionLabel)}
+        ${row("#connections", "＋", "orange", "Подключить нового агента", "Выбрать сотрудников для этого проекта")}
+      </section>
+    </main>`;
+}
+
 function connectionsPage() {
   const state = connectionState;
   const label = state.status === "connected" ? "Подключено" : state.status === "error" ? "Ошибка подключения" : state.saved ? "Сохранено, ещё не проверено" : "Не подключено";
@@ -640,15 +659,15 @@ function render() {
     renderAccount();
     return;
   }
-  const page = ["team", "team-chat", "bank", "analytics", "connections", "regulations", "projects", "approvals", "neila", "neila-bank", "neila-cash", "neila-control", "neila-tasks", "neila-archive", "neila-history", "finance", "finance-chat", "marta", "marta-chat", "lev", "lev-chat", "rita", "rita-chat"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
+  const page = ["team", "team-chat", "bank", "analytics", "settings", "connections", "regulations", "projects", "approvals", "neila", "neila-bank", "neila-cash", "neila-control", "neila-tasks", "neila-archive", "neila-history", "finance", "finance-chat", "marta", "marta-chat", "lev", "lev-chat", "rita", "rita-chat"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
   document.querySelectorAll("nav a").forEach(link => {
     const neilaActive = page.startsWith("neila-") && link.hash === "#neila";
     if (link.hash === `#${page}` || neilaActive) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
-  document.querySelector(".settings-link")?.toggleAttribute("aria-current", ["connections", "regulations", "projects"].includes(page));
+  document.querySelector(".settings-link")?.toggleAttribute("aria-current", ["settings", "connections", "regulations", "projects"].includes(page));
   document.body.classList.toggle("settings-mode", ["connections", "regulations", "projects"].includes(page));
-  screen.innerHTML = page === "bank" || page === "neila-bank" ? bankPage("51") : page === "neila-cash" ? bankPage("50") : page === "analytics" || page === "neila-control" ? analyticsPage() : page === "approvals" ? approvalsPage() : page === "neila-tasks" ? neilaTasksPage() : page === "neila-archive" ? neilaArchivePage() : page === "neila-history" ? neilaHistoryPage() : page === "neila" ? neilaHub() : page === "connections" ? connectionsPage() : page === "regulations" ? regulationsPage() : page === "projects" ? projectsPage() : ["marta","lev","rita"].includes(page) ? agentWorkspaceChat(({marta:"Док",lev:"ЗУП",rita:"Тэкс"})[page]) : nonBank(page);
+  screen.innerHTML = page === "settings" ? settingsOverviewPage() : page === "bank" || page === "neila-bank" ? bankPage("51") : page === "neila-cash" ? bankPage("50") : page === "analytics" || page === "neila-control" ? analyticsPage() : page === "approvals" ? approvalsPage() : page === "neila-tasks" ? neilaTasksPage() : page === "neila-archive" ? neilaArchivePage() : page === "neila-history" ? neilaHistoryPage() : page === "neila" ? neilaHub() : page === "connections" ? connectionsPage() : page === "regulations" ? regulationsPage() : page === "projects" ? projectsPage() : ["marta","lev","rita"].includes(page) ? agentWorkspaceChat(({marta:"Док",lev:"ЗУП",rita:"Тэкс"})[page]) : nonBank(page);
   renderAccount();
 }
 
