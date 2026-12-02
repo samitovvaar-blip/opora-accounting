@@ -17,7 +17,7 @@
     catch { return {agents: agents.map(a => a[0]), oneCAgents: []}; }
   };
   const routeAgent = () => {
-    const map = {home:"Зам",neila:"Кэш","neila-chat":"Кэш",marta:"Док","marta-chat":"Док",finance:"Нейла","finance-chat":"Нейла",lev:"ЗУП","lev-chat":"ЗУП",rita:"Тэкс","rita-chat":"Тэкс","team-chat":"Зам"};
+    const map = {home:"Зам",neila:"Кэш","neila-chat":"Кэш",marta:"Док","marta-chat":"Док",finance:"Нейла","finance-chat":"Нейла",lev:"ЗУП","lev-chat":"ЗУП",rita:"Тэкс","rita-chat":"Тэкс","team-chat":"Команда"};
     return map[location.hash.slice(1) || "home"] || "";
   };
   const createMenu = () => {
@@ -36,18 +36,26 @@
     if (shell.querySelector(".chat-list")) return;
     const project = readSetup();
     const navItems = [...document.querySelectorAll(".sidebar nav a[data-agent]")];
-    const rows = [{name:"Зам", role:"Заместитель главного бухгалтера", href:"#home", kind:"team"}, ...agents.map(([name, role, href]) => ({name, role, href, kind:"work"}))];
+    const groups = [
+      {title:"Все", rows:[
+        {name:"Команда", label:"Общий чат", role:"Общий чат команды", href:"#team-chat", kind:"common", avatar:"Зам"},
+        {name:"Зам", label:"Зам", role:"Заместитель главного бухгалтера", href:"#home", kind:"primary"},
+        {name:"Нейла", label:"Нейла", role:"Управленческий учёт", href:"#finance", kind:"primary"},
+      ]},
+      {title:"Бухгалтерия", rows:agents.filter(([name]) => name !== "Нейла").map(([name, role, href]) => ({name, label:name, role, href, kind:"accounting"}))}
+    ];
     const connection = document.querySelector("#screen .connection-strip strong")?.textContent || "Проверить подключение 1С";
     const list = document.createElement("aside");
     list.className = "chat-list card";
     list.setAttribute("aria-label", "Список чатов");
-    list.innerHTML = `<header class="chat-list-head"><a class="brand" href="#home"><span class="mark spiral" aria-hidden="true"><i></i><i></i><i></i></span><span>ИИ<small>Бухгалтерия</small></span></a><button type="button" class="icon-button" data-menu-open aria-label="Открыть меню">☰</button></header><label class="chat-search"><span>⌕</span><input id="chat-search" type="search" placeholder="Поиск по чатам" aria-label="Поиск по чатам"></label><div class="chat-filters"><button type="button" data-chat-filter="all" aria-selected="true">Все</button><button type="button" data-chat-filter="team">Команда</button><button type="button" data-chat-filter="work">Рабочие</button></div><div class="chat-list-scroll">${rows.map(row => {
-      const source = navItems.find(a => a.dataset.agent === row.name);
-      const avatar = source?.querySelector(".agent-avatar")?.outerHTML || `<span class="agent-avatar list-avatar"><span>${row.name.slice(0,1)}</span></span>`;
-      const enabled = row.name === "Зам" || project.agents.includes(row.name);
-      const status = row.name !== "Зам" && !enabled ? "Не включён в проект" : source?.querySelector(".nav-status")?.textContent || (row.name === "Зам" ? "Обзор команды" : "Почти готово");
-      return `<a class="chat-list-row ${selected === row.name ? "selected" : ""} ${enabled ? "" : "not-in-project"}" data-chat-name="${escape(row.name)}" data-chat-kind="${row.kind}" href="${row.href}">${avatar}<span class="chat-list-copy"><strong>${escape(row.name)}</strong><small>${escape(row.role)}</small><span class="chat-preview">${escape(status)}</span></span><span class="chat-list-meta"><small>${row.name === "Зам" ? "Обзор" : ""}</small><i class="status-dot ${row.name === "Зам" || enabled && /готов|работает/i.test(status) ? "ready" : "building"}" title="${escape(status)}"></i></span></a>`;
-    }).join("")}</div><footer class="chat-list-footer"><span>Подключения проекта</span><a href="#connections"><i class="status-dot ${/подключена/i.test(connection) ? "ready" : "building"}"></i>${escape(connection)}</a><a href="#connections">Настроить агентов и интеграции →</a></footer>`;
+    const groupsHTML = groups.map(group => `<section class="chat-group"><h2 class="chat-group-title">${escape(group.title)}</h2>${group.rows.map(row => {
+      const source = navItems.find(a => a.dataset.agent === (row.avatar || row.name));
+      const avatar = source?.querySelector(".agent-avatar")?.outerHTML || `<span class="agent-avatar list-avatar"><span>${escape(row.label.slice(0,1))}</span></span>`;
+      const enabled = ["Команда","Зам"].includes(row.name) || project.agents.includes(row.name);
+      const status = row.name === "Команда" ? "Общий чат и важные события" : row.name !== "Зам" && !enabled ? "Не включён в проект" : source?.querySelector(".nav-status")?.textContent || (row.name === "Зам" ? "Обзор команды" : "Почти готово");
+      return `<a class="chat-list-row ${selected === row.name ? "selected" : ""} ${enabled ? "" : "not-in-project"}" data-chat-name="${escape(row.name)}" data-chat-kind="${row.kind}" href="${row.href}">${avatar}<span class="chat-list-copy"><strong>${escape(row.label)}</strong><small>${escape(row.role)}</small><span class="chat-preview">${escape(status)}</span></span><span class="chat-list-meta"><i class="status-dot ${row.name === "Зам" || enabled && /готов|работает/i.test(status) ? "ready" : "building"}" title="${escape(status)}"></i></span></a>`;
+    }).join("")}</section>`).join("");
+    list.innerHTML = `<header class="chat-list-head"><a class="brand" href="#home"><span class="mark spiral" aria-hidden="true"><i></i><i></i><i></i></span><span>ИИ<small>Бухгалтерия</small></span></a><button type="button" class="icon-button" data-menu-open aria-label="Открыть меню">☰</button></header><label class="chat-search"><span>⌕</span><input id="chat-search" type="search" placeholder="Поиск по чатам" aria-label="Поиск по чатам"></label><div class="chat-list-scroll">${groupsHTML}</div><footer class="chat-list-footer"><span>Подключения проекта</span><a href="#connections"><i class="status-dot ${/подключена/i.test(connection) ? "ready" : "building"}"></i>${escape(connection)}</a><a href="#connections">Настроить агенты и интеграции →</a></footer>`;
     shell.prepend(list);
   }
 
@@ -69,8 +77,10 @@
   function applyChatFilters() {
     const query = (document.querySelector("#chat-search")?.value || "").toLocaleLowerCase("ru-RU");
     document.querySelectorAll(".chat-list-row").forEach(row => {
-      const kind = currentChatFilter === "team" ? "team" : currentChatFilter === "work" ? "work" : "";
-      row.hidden = !row.textContent.toLocaleLowerCase("ru-RU").includes(query) || Boolean(kind && row.dataset.chatKind !== kind);
+      row.hidden = !row.textContent.toLocaleLowerCase("ru-RU").includes(query);
+    });
+    document.querySelectorAll(".chat-group").forEach(group => {
+      group.hidden = ![...group.querySelectorAll(".chat-list-row")].some(row => !row.hidden);
     });
   }
   function linkifyChatMessages(root) {
@@ -106,7 +116,10 @@
     document.body.classList.toggle("messenger-mode", Boolean(shell));
     if (shell) {
       shell.classList.toggle("director-chat", selected === "Зам");
-      shell.classList.toggle("agent-chat", Boolean(selected && selected !== "Зам"));
+      shell.classList.toggle("agent-chat", Boolean(selected && !["Зам","Команда"].includes(selected)));
+      const paletteKey = ({Зам:"zam",Команда:"team",Кэш:"kesh",Нейла:"neila",Док:"dok",ЗУП:"zup",Тэкс:"teks"})[selected] || "team";
+      shell.classList.remove("chat-zam","chat-team","chat-kesh","chat-neila","chat-dok","chat-zup","chat-teks");
+      shell.classList.add(`chat-${paletteKey}`);
       const panel = shell.querySelector(".chat-panel");
       if (panel) linkifyChatMessages(panel);
       shell.querySelector(".process-list")?.remove();
