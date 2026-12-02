@@ -49,11 +49,11 @@ function agentAvatar(name, extraClass = "") {
 }
 
 const employees = [
-  {name: "Кэш", role: "Деньги", status: "Работает", note: "Банк, касса и расхождения с учётом.", href: "#neila", avatar: "К", point: "50 · 51 · 55 · 57"},
-  {name: "Док", role: "Документы и расчёты", status: "Почти готов", note: "Первичка, взаиморасчёты и акты сверки.", href: "#marta", avatar: "Д", point: "60 · 62 · 76"},
-  {name: "Зуп", role: "Зарплата и кадры", status: "Сбор регламентов", note: "Зарплата, НДФЛ, взносы и кадры.", href: "#lev", avatar: "П", point: "70 · НДФЛ · кадры"},
-  {name: "Тэкс", role: "Налоги и отчётность", status: "Сбор регламентов", note: "Налоги, декларации и сроки.", href: "#rita", avatar: "Т", point: "68 · отчётность"},
-  {name: "Нейла", role: "Управленческий учёт", status: "В разработке", note: "ДДС, ОПиУ, платёжный календарь и показатели.", href: "#finance", avatar: "Н", point: "ДДС · ОПиУ"},
+  {name: "Кэш", role: "Банк, касса и денежные средства", status: "Почти готово", note: "Сначала сверяет банковскую выписку с ОСВ 51; к документам 1С переходит для разбора найденных расхождений.", href: "#neila", avatar: "К", point: "50 · 51 · 55 · 57"},
+  {name: "Нейла", role: "Управленческий учёт", status: "Почти готово", note: "ДДС, ОПиУ, платёжный календарь и управленческие показатели.", href: "#finance", avatar: "Н", point: "ДДС · ОПиУ"},
+  {name: "Док", role: "Первичные документы и расчёты", status: "Почти готово", note: "Первичка, взаиморасчёты и акты сверки.", href: "#marta", avatar: "Д", point: "19 · 60 · 62 · 76"},
+  {name: "Зуп", role: "Зарплата и кадры", status: "В разработке", note: "Зарплата, НДФЛ, взносы и кадры.", href: "#lev", avatar: "З", point: "70 · НДФЛ · кадры"},
+  {name: "Тэкс", role: "Налоги и отчётность", status: "В разработке", note: "Налоги, декларации и сроки.", href: "#rita", avatar: "Т", point: "68 · отчётность"},
 ];
 
 const agentProfiles = {
@@ -117,8 +117,10 @@ function taskButton(name) {
 }
 
 function employeeStatus(employee) {
+  if (["Док", "Нейла", "Зуп", "Тэкс"].includes(employee.name)) return {label: ["Док", "Нейла"].includes(employee.name) ? "Почти готово" : "В разработке", tone: ["Док", "Нейла"].includes(employee.name) ? "ready" : "building", note: employee.note};
   const openTasks = tasks.filter(task => task.recipient === employee.name && task.status === "new").length;
   if (employee.name !== "Кэш") {
+    if (["Док", "Нейла"].includes(employee.name)) return {label: "Почти готово", tone: "ready", note: employee.note};
     if (openTasks) return {label: `Новая задача · ${openTasks}`, tone: "attention", note: "Ожидает запуска функционального модуля."};
     return {label: "В разработке", tone: "building", note: "Функциональный модуль ещё не включён."};
   }
@@ -530,7 +532,7 @@ async function runCashAudit(start, end) {
 }
 
 function render() {
-  const conversations = {home: "Зам", neila: "Кэш", marta: "Док", finance: "Нейла", "team-chat": "Зам"};
+  const conversations = {home: "Зам", neila: "Кэш", marta: "Док", finance: "Нейла", lev: "Зуп", rita: "Тэкс", "team-chat": "Зам"};
   const route = location.hash.slice(1) || "home";
   const selectedChat = conversations[route];
   document.querySelectorAll(".sidebar nav a").forEach(link => {
@@ -539,13 +541,17 @@ function render() {
     const name = link.dataset.agent;
     if (name) link.innerHTML = `${agentAvatar(name, "nav-avatar")}<span>${name}</span>`;
   });
+  document.querySelectorAll(".sidebar nav a").forEach(link => {
+    const employee = employees.find(item => item.name === link.dataset.agent);
+    if (employee && employee.name !== "Зам") link.innerHTML += `<small class="nav-status ${employeeStatus(employee).tone}">${employeeStatus(employee).label}</small>`;
+  });
   if (selectedChat) {
-    const primary = employees.filter(e => ["Кэш", "Док", "Нейла"].includes(e.name));
+    const primary = employees.filter(e => e.name !== "Зам");
     const connected = connectionState.status === "connected";
     const status = connected ? "1С подключена" : connectionState.status === "error" ? "Ошибка подключения 1С" : "1С ещё не проверена";
     const checked = connectionState.checkedAt ? new Date(connectionState.checkedAt).toLocaleString("ru-RU") : "нет свежей проверки";
     screen.innerHTML = `<section class="messenger ${selectedChat === "Зам" ? "" : "individual"}">
-      ${selectedChat === "Зам" ? `<aside class="card process-list"><h2>Процессы команды</h2>${primary.map(e => `<article class="agent-brief"><a class="profile" href="${e.name === "Нейла" ? "#finance" : e.href}">${agentAvatar(e.name, "nav-avatar")}<strong>${e.name}</strong></a><p>${escapeHtml(e.role)}</p><p>${escapeHtml(employeeStatus(e).note)}</p>${tasks.filter(t => t.recipient === e.name).slice(0,3).map(t => `<p>${escapeHtml(t.text)} · ${escapeHtml(({working:"Выполняется",completed:"Результат готов",new:"Ожидает запуска",error:"Не выполнено",partial:"Частичный результат"})[t.status] || t.status)}</p>`).join("")}</article>`).join("")}</aside>` : ""}
+      ${selectedChat === "Зам" ? `<aside class="card process-list"><h2>Процессы команды</h2>${primary.map(e => `<article class="agent-brief"><a class="profile" href="${e.href}">${agentAvatar(e.name, "nav-avatar")}<strong>${e.name}</strong><span class="employee-status ${employeeStatus(e).tone}">${employeeStatus(e).label}</span></a><p>${escapeHtml(e.role)}</p><p>${escapeHtml(employeeStatus(e).note)}</p>${tasks.filter(t => t.recipient === e.name).slice(0,3).map(t => `<p>${escapeHtml(t.text)} · ${escapeHtml(({working:"Выполняется",completed:"Результат готов",new:"Ожидает запуска",error:"Не выполнено",partial:"Частичный результат"})[t.status] || t.status)}</p>`).join("")}</article>`).join("")}</aside>` : ""}
       <section class="card chat-panel"><header class="ledger-heading"><div class="profile">${agentAvatar(selectedChat, "chat-avatar")}<div><h2>${selectedChat}</h2><p>${selectedChat === "Кэш" ? "Банк и касса · контроль 50 / 51 / 55 / 57" : selectedChat === "Нейла" ? "Управленческий учёт" : selectedChat === "Док" ? "Первичные документы и взаиморасчёты" : "Заместитель главного бухгалтера"}</p></div></div></header>
       <a class="connection-strip" href="#connections"><strong>${status}</strong><span>Проверено: ${escapeHtml(checked)}</span><small>${escapeHtml(connectionState.error || "Проверка каждый час, пока рабочий сервис запущен")}</small></a>
       ${selectedChat === "Кэш" ? `<form id="cash-audit" class="audit-launch"><label>С <input name="start" type="date" value="${new Date().getFullYear()}-01-01" required></label><label>По <input name="end" type="date" value="${new Date().toLocaleDateString('sv-SE')}" required></label><button ${cashAuditRunning ? "disabled" : ""}>${cashAuditRunning ? "Кэш читает 1С…" : "Проверить счёт 51"}</button></form><p class="muted audit-note">Результат появится здесь. Сверка с банковской выпиской требует отдельного источника банка; отсутствие дебета само по себе не доказывает ошибку.</p>` : ""}
@@ -560,7 +566,7 @@ function render() {
     if (link.hash === `#${page}` || neilaActive) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
-  screen.innerHTML = page === "bank" || page === "neila-bank" ? bankPage("51") : page === "neila-cash" ? bankPage("50") : page === "analytics" || page === "neila-control" ? analyticsPage() : page === "approvals" ? approvalsPage() : page === "neila-tasks" ? neilaTasksPage() : page === "neila-archive" ? neilaArchivePage() : page === "neila-history" ? neilaHistoryPage() : page === "neila" ? neilaHub() : page === "connections" ? connectionsPage() : nonBank(page);
+  screen.innerHTML = page === "bank" || page === "neila-bank" ? bankPage("51") : page === "neila-cash" ? bankPage("50") : page === "analytics" || page === "neila-control" ? analyticsPage() : page === "approvals" ? approvalsPage() : page === "neila-tasks" ? neilaTasksPage() : page === "neila-archive" ? neilaArchivePage() : page === "neila-history" ? neilaHistoryPage() : page === "neila" ? neilaHub() : page === "connections" ? connectionsPage() : ["marta","lev","rita"].includes(page) ? agentWorkspaceChat(({marta:"Док",lev:"Зуп",rita:"Тэкс"})[page]) : nonBank(page);
   renderAccount();
 }
 
