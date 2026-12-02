@@ -37,7 +37,7 @@
     const project = readSetup();
     const navItems = [...document.querySelectorAll(".sidebar nav a[data-agent]")];
     const groups = [
-      {title:"Все", rows:[
+      {title:"Команда", rows:[
         {name:"Команда", label:"Общий чат", role:"Общий чат команды", href:"#team-chat", kind:"common", avatar:"Зам"},
         {name:"Зам", label:"Зам", role:"Заместитель главного бухгалтера", href:"#home", kind:"primary"},
         {name:"Нейла", label:"Нейла", role:"Управленческий учёт", href:"#finance", kind:"primary"},
@@ -50,7 +50,7 @@
     list.setAttribute("aria-label", "Список чатов");
     const groupsHTML = groups.map(group => `<section class="chat-group"><h2 class="chat-group-title">${escape(group.title)}</h2>${group.rows.map(row => {
       const source = navItems.find(a => a.dataset.agent === (row.avatar || row.name));
-      const avatar = source?.querySelector(".agent-avatar")?.outerHTML || `<span class="agent-avatar list-avatar"><span>${escape(row.label.slice(0,1))}</span></span>`;
+      const avatar = row.name === "Команда" ? `<span class="common-chat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 5.5h12.5a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3H12l-4.5 3v-3H5a3 3 0 0 1-3-3v-5a3 3 0 0 1 3-3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="8" cy="11" r="1" fill="currentColor"/><circle cx="12" cy="11" r="1" fill="currentColor"/><circle cx="16" cy="11" r="1" fill="currentColor"/></svg></span>` : source?.querySelector(".agent-avatar")?.outerHTML || `<span class="agent-avatar list-avatar"><span>${escape(row.label.slice(0,1))}</span></span>`;
       const enabled = ["Команда","Зам"].includes(row.name) || project.agents.includes(row.name);
       const status = row.name === "Команда" ? "Общий чат и важные события" : row.name !== "Зам" && !enabled ? "Не включён в проект" : source?.querySelector(".nav-status")?.textContent || (row.name === "Зам" ? "Обзор команды" : "Почти готово");
       return `<a class="chat-list-row ${selected === row.name ? "selected" : ""} ${enabled ? "" : "not-in-project"}" data-chat-name="${escape(row.name)}" data-chat-kind="${row.kind}" href="${row.href}">${avatar}<span class="chat-list-copy"><strong>${escape(row.label)}</strong><small>${escape(row.role)}</small><span class="chat-preview">${escape(status)}</span></span><span class="chat-list-meta"><i class="status-dot ${row.name === "Зам" || enabled && /готов|работает/i.test(status) ? "ready" : "building"}" title="${escape(status)}"></i></span></a>`;
