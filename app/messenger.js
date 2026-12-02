@@ -118,6 +118,12 @@
         if (!heading.querySelector(".chat-top-actions")) heading.insertAdjacentHTML("beforeend", `<div class="chat-top-actions"><button type="button" class="icon-button" data-menu-open aria-label="Настройки и интеграции">⋯</button></div>`);
       }
       if (panel && !panel.querySelector(".chat-resources")) panel.querySelector(".chat-topbar")?.insertAdjacentHTML("afterend", `<div class="chat-resources"><span>Материалы</span><a href="https://drive.google.com/drive/folders/1HDdG-Ax6AYJNzDAdyT_BXkQ4y9Fupqa0?dmr=1&ec=wgc-drive-%5Bmodule%5D-goto" target="_blank" rel="noopener">Google Диск</a><a href="#regulations">Регламент</a><a href="#connections">1С · подключение</a></div>`);
+      if (panel && selected && selected !== "Зам" && !panel.querySelector(".agent-access-strip")) {
+        const setup = readSetup();
+        const inProject = setup.agents.includes(selected);
+        const hasOneCAccess = setup.oneCAgents.includes(selected);
+        panel.querySelector(".chat-resources")?.insertAdjacentHTML("afterend", `<div class="agent-access-strip"><span class="status-dot ${inProject ? "ready" : "building"}"></span><strong>${inProject ? "Включён в проект" : "Не включён в проект"}</strong><span>Доступ к 1С: ${hasOneCAccess ? "разрешён этому агенту" : "не включён"}</span><a href="#connections">Изменить →</a></div>`);
+      }
       const composer = panel?.querySelector("#workspace-chat");
       if (composer && !composer.classList.contains("chat-composer")) {
         composer.classList.add("chat-composer");
