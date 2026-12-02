@@ -58,6 +58,7 @@
     }).join("")}</section>`).join("");
     list.innerHTML = `<header class="chat-list-head"><a class="brand" href="#home"><span class="mark spiral" aria-hidden="true"><i></i><i></i><i></i></span><span>ИИ<small>Бухгалтерия</small></span></a><button type="button" class="icon-button" data-menu-open aria-label="Открыть меню">☰</button></header><label class="chat-search"><span>⌕</span><input id="chat-search" type="search" placeholder="Поиск по чатам" aria-label="Поиск по чатам"></label><nav class="chat-folder-tabs" aria-label="Папки чатов" role="tablist">${groups.map((group,index) => `<button type="button" class="chat-folder-tab" role="tab" aria-selected="${index === 0}" data-chat-folder-select="${escape(group.title)}">${escape(group.title)}</button>`).join("")}</nav><div class="chat-list-scroll">${groupsHTML}</div><footer class="chat-list-footer"><span>Подключения проекта</span><a href="#connections"><i class="status-dot ${/подключена/i.test(connection) ? "ready" : "building"}"></i>${escape(connection)}</a><a href="#connections">Настроить агенты и интеграции →</a></footer>`;
     shell.prepend(list);
+    applyChatFilters();
   }
 
   function injectProjectSetup(screen) {
