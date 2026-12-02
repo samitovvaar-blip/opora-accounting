@@ -181,3 +181,11 @@ body.settings-mode .sidebar nav { display:none; }
 
 .common-chat-icon { display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:50%;background:#E7EAF7;color:#526C9A; }
 .common-chat-icon svg { width:22px;height:22px;display:block; }
+
+
+/* Telegram-style folder tabs */
+.chat-folder-tabs { display:flex;gap:6px;padding:0 14px 11px;border-bottom:1px solid #E8EBF0; }
+.chat-folder-tab { flex:1;padding:8px 12px;border:0;border-radius:999px;background:transparent;color:#4A505A;font:600 12px Inter,sans-serif;cursor:pointer;transition:background .16s ease,color .16s ease; }
+.chat-folder-tab:hover { background:#F2F4F7; }
+.chat-folder-tab[aria-selected="true"] { background:#E7EAF7;color:#16304F; }
+.chat-group[hidden] { display:none!important; }
