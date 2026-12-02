@@ -178,14 +178,34 @@ function badge(status) {
   return `<span class="badge ${status}">${Bank.status[status]}</span>`;
 }
 
+function renderAuthGate() {
+  const gate = document.querySelector("#auth-gate");
+  if (!gate) return;
+  if (signedInUser) {
+    gate.hidden = true;
+    gate.innerHTML = "";
+    return;
+  }
+  gate.hidden = false;
+  const order = ["Зам", "Кэш", "Док", "ЗУП", "Тэкс", "Нейла"];
+  gate.innerHTML = `<section class="auth-card">
+    <div class="auth-agents" aria-label="ИИ-агенты">${order.map((name, index) => agentAvatar(name, `auth-agent auth-agent-${index + 1}`)).join("")}</div>
+    <h1>Бухгалтерия AI</h1>
+    <button class="auth-enter" id="auth-sign-in" type="button">Войти</button>
+    ${authError ? `<p class="auth-error" role="status">${escapeHtml(authError)}</p>` : ""}
+  </section>`;
+  gate.querySelector("#auth-sign-in").addEventListener("click", () => window.NeilaAuth?.signIn());
+}
+
 function renderAccount() {
   const account = document.querySelector("#account");
   if (!account) return;
+  renderAuthGate();
   if (signedInUser) {
     account.innerHTML = `<span class="account-name">${escapeHtml(signedInUser.name)}</span><span class="account-email">${escapeHtml(signedInUser.email)}</span><button class="secondary" id="sign-out">Выйти</button>`;
     return;
   }
-  account.innerHTML = `<button id="sign-in">Войти через Google</button>${authError ? `<small class="feedback">${escapeHtml(authError)}</small>` : ""}`;
+  account.innerHTML = "";
 }
 
 async function refreshConnectionStatus() {
@@ -1142,6 +1162,7 @@ window.addEventListener("opora-auth", event => {
   authError = event.detail.error || "";
   renderAccount();
 });
+renderAccount();
 restoreLegacyTaskResults();
 render();
 refreshConnectionStatus();
