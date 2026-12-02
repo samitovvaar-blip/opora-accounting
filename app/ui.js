@@ -57,6 +57,7 @@ const employees = [
 ];
 
 const agentProfiles = {
+  Нейла: {title: "Управленческий учёт", subtitle: "Показатели компании, управленческие отчёты и объяснение изменений", accounts: "ДДС · ОПиУ · управленческий баланс", sources: "1С или подтверждённые таблицы и отчёты", checks: ["Компания и период выбраны", "Охват исходных данных показан", "Показатели связаны с документами и регистрами", "Правила управленческого распределения указаны", "Исключения и недостающие данные вынесены отдельно"], workflow: ["Определяет доступный источник: 1С либо согласованные таблицы, отчёты и регистры", "Собирает показатели за выбранный период и показывает полноту данных", "Формирует управленческий отчёт и сравнивает его с предыдущим периодом", "Объясняет существенные изменения ссылками на исходные данные", "Не заменяет отсутствующие показатели нулём и отмечает ограничения", "Передаёт новые правила распределения главному бухгалтеру на согласование"], queue: "Отклонения и показатели, требующие пояснения", tools: ["Подготовить управленческий отчёт", "Сравнить периоды"], handoff: "Передаёт Заму сводку по компании, динамику показателей и риски неполных данных."},
   Док: {title: "Первичные документы и расчёты", subtitle: "Первичка из ЭДО, почты и сканов; счета 60 и 62", accounts: "60 · 62", sources: "1С · СБИС · Контур · Астрал · почта · сканы", checks: ["Документ распознан: реквизиты, строки, сумма и НДС", "Контрагент, договор и основание сопоставлены с 1С", "Нет дубля и необъяснённого расхождения", "Поступление или реализация создано и проведено по правилам", "Монитор сверки 60/62 проверен в конце месяца"], workflow: ["Собирает входящие и исходящие документы из ЭДО, почты и загрузок", "Распознаёт PDF, сканы и фотографии; извлекает реквизиты, строки, сумму и НДС", "Сопоставляет контрагента, договор, заказ и документ-основание в 1С", "Для поставщика готовит поступление; для клиента — реализацию", "Проводит однозначные совпадения по правилам компании; спорное оставляет бухгалтеру", "В конце месяца проверяет монитор сверки по 60 и 62, статусы и задолженности"], queue: "Документы и сверки, требующие решения", tools: ["Открыть входящие документы", "Проверить монитор сверки"], handoff: "Передаёт Кэшу подтверждённые документы и сведения о расчётах с контрагентами."},
   ЗУП: {title: "Зарплата, кадры и подотчёт", subtitle: "Участок зависит от базы: БП или ЗУП", accounts: "70 · 71", sources: "1С:БП · 1С:ЗУП · кадровые документы · чеки", checks: ["Сотрудник и его условия определены по 1С", "Зарплата рассчитана по данным кадрового учёта", "Ведомость и платёжный документ подготовлены", "Подотчётные расходы подтверждены первичными документами", "Авансовый отчёт создан по командировке и чекам", "Сальдо и расчёты по 70/71 проверены"], workflow: ["Определяет рабочую базу: Бухгалтерия предприятия или ЗУП", "В БП контролирует 70 и 71; в ЗУП ведёт кадровые данные и зарплатные начисления", "По переводу командировочных на 71 собирает чеки, документы по проживанию и другие подтверждения", "Сопоставляет расходы с сотрудником, назначением аванса и первичными документами", "Готовит авансовый отчёт и контролирует закрытие подотчёта по 71", "Берёт ставку и условия начисления из данных сотрудника в 1С и кадровых документов", "Рассчитывает зарплату, готовит ведомость и платёжный документ в 1С", "Спорные расходы, неполные подтверждения и расхождения передаёт бухгалтеру"], queue: "Начисления, кадровые и подотчётные исключения", tools: ["Проверить расчёты 70/71", "Подготовить авансовый отчёт"], handoff: "Передаёт Тэксу суммы начислений и налоговые данные для проверки."},
   Тэкс: {title: "Налоги и отчётность", subtitle: "Обязанности по режиму, декларации и сроки", accounts: "Налоговый профиль", sources: "1С или подтверждённые внешние регистры · ФНС", checks: ["Режим, объект и период подтверждены", "Обязанности определены по профилю и фактическим операциям", "Форма соответствует налоговому периоду", "Расчёт связан с источниками компании", "Проект согласован бухгалтером до отправки"], workflow: ["Определяет ИП/ООО, налоговый режим, объект, регион, НДС, сотрудников и операции", "Сверяет обязательства и сроки с актуальными официальными источниками ФНС", "Берёт суммы из 1С либо из подключённых книг и подтверждённых документов", "Формирует проект по версии формы, действующей для этого периода", "Показывает расчёт, источники, пропуски и контрольные соотношения", "Передаёт проект бухгалтеру; без согласования не подписывает и не отправляет", "После отдельной отправки проверяет квитанцию и статус приёма"], queue: "Налоги, сроки и проекты отчётности на согласование", tools: ["Определить налоговые обязанности", "Подготовить проект отчёта"], handoff: "Передаёт Заму календарь обязанностей, статус подготовки и вопросы по неполным данным."},
@@ -215,7 +216,7 @@ function nonBank(page) {
       </article>`).join("")}
     </section>`;
   const isChat = page.endsWith("-chat");
-  const employee = employees.find(item => item.name.toLowerCase() === page.replace("-chat", ""));
+  const employee = employees.find(item => item.name.toLowerCase() === page.replace("-chat", "") || (item.name === "Нейла" && page.replace("-chat", "") === "finance"));
   if (employee) {
     const profile = agentProfiles[employee.name];
     if (isChat && profile) return agentChatPage(employee, profile);
@@ -225,8 +226,9 @@ function nonBank(page) {
     <section class="card agent-brief"><div class="heading"><h2>Контрольная точка</h2>${taskButton(employee.name)}</div><strong>${employee.point}</strong><p>${employee.note}</p><p class="muted">Интерфейс уже использует тот же цикл, что и у Нейлы: показатели периода, очередь исключений, разбор решения и журнал. Функциональные источники 1С подключим после утверждения правил этого сотрудника.</p></section>`;
     return `<div class="breadcrumb"><a href="#home">Главная</a><span aria-hidden="true">/</span> ${employee.name}</div>
       <header class="hero"><div class="profile">${agentAvatar(employee.name, "avatar")}<div><h1>${employee.name}</h1><p>${profile.subtitle}</p><div class="hero-status">${statusPill(employee)}</div></div></div><div class="hero-actions">${taskButton(employee.name)}</div></header>
-      <nav class="subnav"><a href="#${page}" aria-current="page">Кабинет</a><a href="#team-chat">Командный чат</a></nav>
+      <nav class="subnav"><a href="#${employee.name === "Нейла" ? "finance" : page}" aria-current="page">Кабинет</a><a href="#${employee.name === "Нейла" ? "finance-chat" : `${page}-chat`}">Рабочий чат</a></nav>
       <section class="metrics"><div class="card metric"><span>Контур контроля</span><strong>${escapeHtml(profile.accounts)}</strong></div><div class="card metric"><span>Источники</span><strong>${escapeHtml(profile.sources)}</strong></div><div class="card metric"><span>Статус</span><strong>Настраиваем</strong></div><div class="card metric"><span>Очередь</span><strong>0</strong></div></section>
+      ${employee.name === "Нейла" ? `<section class="control-note"><strong>Нейла пока не запущена</strong><span>Чат и сохранённое поручение не означают, что выполнен расчёт. Запуск будет подтверждён только после чтения выбранного источника и появления отчёта с периодом, охватом данных и ссылками на исходные показатели.</span></section>` : ""}
       <section class="task-columns"><section class="card agent-brief"><div class="heading"><h2>Что проверяет ${employee.name}</h2></div><ul class="agent-checks">${profile.checks.map(item => `<li>${escapeHtml(item)}</li>`).join("")}</ul></section><section class="card agent-brief"><h2>Текущая очередь</h2><strong>${escapeHtml(profile.queue)}</strong><p class="muted">Пока не подключена. Здесь появятся исключения после того, как вместе оцифруем правила проверки.</p></section></section>
       ${profile.workflow ? `<section class="card agent-brief"><h2>Порядок работы</h2><ol class="agent-checks">${profile.workflow.map(item => `<li>${escapeHtml(item)}</li>`).join("")}</ol>${employee.name === "Док" ? '<p class="muted">Статусы акта сверки: проведена/подтверждена, не проведена, на рассмотрении. По счетам 60 и 62 Док отдельно показывает задолженность и её сторону.</p>' : employee.name === "ЗУП" ? '<p class="muted">Подготовка ведомости и платёжного документа в 1С не означает отправку денег в банк.</p>' : ""}</section>` : ""}
       <section class="card agent-brief"><div class="heading"><h2>Рабочие действия</h2>${taskButton(employee.name)}</div><div class="action-links">${profile.tools.map(label => `<span class="secondary disabled-button">${escapeHtml(label)} · скоро</span>`).join("")}</div><p class="muted">Сначала фиксируем твой регламент и результат, который должен видеть главный бухгалтер; затем подключаем 1С и внешние источники.</p></section>
@@ -249,10 +251,12 @@ function teamChatPage() {
 }
 
 function agentChatPage(employee, profile) {
-  const messages = agentChats[employee.name] || [{from: "agent", text: `${employee.name} на связи. ${profile.handoff} Опишите задачу или исключение — я отвечу, что проверю и какой результат верну.`}];
-  return `<div class="breadcrumb"><a href="#${employee.name.toLowerCase()}">${employee.name}</a><span aria-hidden="true">/</span> Рабочий чат</div>
+  const welcome = employee.name === "Нейла" ? "Кабинет управленческого учёта готовится. Пока исполнитель не подключён, поэтому я не могу читать данные или обещать расчёт. После запуска здесь появятся выбранная компания, период, источник и фактический результат." : `${employee.name} на связи. ${profile.handoff} Опишите задачу или исключение — я отвечу, что проверю и какой результат верну.`;
+  const messages = agentChats[employee.name] || [{from: "agent", text: welcome}];
+  const route = employee.name === "Нейла" ? "finance" : employee.name.toLowerCase();
+  return `<div class="breadcrumb"><a href="#${route}">${employee.name}</a><span aria-hidden="true">/</span> Рабочий чат</div>
     <header class="hero"><div><h1>${employee.name} · рабочий чат</h1><p>Поручения, выводы и передача задач между сотрудниками</p></div></header>
-    <nav class="subnav"><a href="#${employee.name.toLowerCase()}">Кабинет</a><a href="#${employee.name.toLowerCase()}-chat" aria-current="page">Рабочий чат</a></nav>
+    <nav class="subnav"><a href="#${route}">Кабинет</a><a href="#${route}-chat" aria-current="page">Рабочий чат</a></nav>
     <section class="card chat-panel"><div class="chat-stream">${messages.map(message => `<article class="chat-message ${message.from === "user" ? "from-user" : "from-agent"}"><strong>${message.from === "user" ? "Вы" : employee.name}</strong><p>${escapeHtml(message.text)}</p></article>`).join("")}</div><form id="agent-chat-form" data-agent="${employee.name}"><textarea name="message" maxlength="2000" placeholder="Например: проверь, почему акт сверки с ООО «Вектор» не подтверждается" required></textarea><button>Отправить ${employee.name}</button></form></section>`;
 }
 
@@ -558,11 +562,11 @@ async function runCashAudit(start, end) {
 }
 
 function render() {
-  const conversations = {home: "Зам", neila: "Кэш", marta: "Док", finance: "Нейла", lev: "ЗУП", rita: "Тэкс", "team-chat": "Зам"};
+  const conversations = {home: "Зам", neila: "Кэш", marta: "Док", "finance-chat": "Нейла", lev: "ЗУП", rita: "Тэкс", "team-chat": "Зам"};
   const route = location.hash.slice(1) || "home";
   const selectedChat = conversations[route];
   document.querySelectorAll(".sidebar nav a").forEach(link => {
-    link.toggleAttribute("aria-current", link.hash === `#${route}` || (route.startsWith("neila-") && link.hash === "#neila"));
+    link.toggleAttribute("aria-current", link.hash === `#${route}` || (route.startsWith("neila-") && link.hash === "#neila") || (route === "finance-chat" && link.hash === "#finance"));
     if (link.hasAttribute("aria-current")) link.setAttribute("aria-current", "page");
     const name = link.dataset.agent;
     if (name) link.innerHTML = `${agentAvatar(name, "nav-avatar")}<span>${name}</span>`;
@@ -579,14 +583,15 @@ function render() {
     screen.innerHTML = `<section class="messenger ${selectedChat === "Зам" ? "" : "individual"}">
       ${selectedChat === "Зам" ? `<aside class="card process-list"><h2>Процессы команды</h2>${primary.map(e => `<article class="agent-brief"><a class="profile" href="${e.href}">${agentAvatar(e.name, "nav-avatar")}<strong>${e.name}</strong><span class="employee-status ${employeeStatus(e).tone}">${employeeStatus(e).label}</span></a><p>${escapeHtml(e.role)}</p><p>${escapeHtml(employeeStatus(e).note)}</p>${tasks.filter(t => t.recipient === e.name).slice(0,3).map(t => `<p>${escapeHtml(t.text)} · ${escapeHtml(({working:"Выполняется",completed:"Результат готов",new:"Ожидает запуска",error:"Не выполнено",partial:"Частичный результат"})[t.status] || t.status)}</p>`).join("")}</article>`).join("")}</aside>` : ""}
       <section class="card chat-panel"><header class="ledger-heading"><div class="profile">${agentAvatar(selectedChat, "chat-avatar")}<div><h2>${selectedChat}</h2><p>${selectedChat === "Кэш" ? "Банк и касса · контроль 50 / 51 / 55 / 57" : selectedChat === "Нейла" ? "Управленческий учёт" : selectedChat === "Док" ? "Первичные документы и взаиморасчёты" : "Заместитель главного бухгалтера"}</p></div></div></header>
-      <a class="connection-strip" href="#connections"><strong>${status}</strong><span>Проверено: ${escapeHtml(checked)}</span><small>${escapeHtml(connectionState.error || "Проверка каждый час, пока рабочий сервис запущен")}</small></a>
+      ${selectedChat === "Кэш" ? `<a class="connection-strip" href="#connections"><strong>${status}</strong><span>Проверено: ${escapeHtml(checked)}</span><small>${escapeHtml(connectionState.error || "Проверка каждый час, пока рабочий сервис запущен")}</small></a>` : ""}
+      ${selectedChat === "Нейла" ? '<div class="control-note"><strong>Нейла ещё не запущена</strong><span>Поручение сохранится в очереди, но управленческий расчёт не начнётся, пока не подключён источник данных. Статус изменится после чтения данных и появления отчёта с периодом и ссылками на источники.</span></div>' : ""}
       ${selectedChat === "Кэш" ? `<form id="cash-audit" class="audit-launch"><label>С <input name="start" type="date" value="${new Date().getFullYear()}-01-01" required></label><label>По <input name="end" type="date" value="${new Date().toLocaleDateString('sv-SE')}" required></label><button ${cashAuditRunning ? "disabled" : ""}>${cashAuditRunning ? "Кэш читает 1С…" : "Проверить счёт 51"}</button></form><p class="muted audit-note">Результат появится здесь. Сверка с банковской выпиской требует отдельного источника банка; отсутствие дебета само по себе не доказывает ошибку.</p>` : ""}
       <div class="chat-stream" aria-live="polite">${(agentChats[selectedChat] || []).map(m => `<article class="chat-message ${m.from === "user" ? "from-user" : "from-agent"}"><strong>${m.from === "user" ? "Вы" : selectedChat}</strong><p>${escapeHtml(m.text)}</p>${m.report ? auditReportHTML(m.report) : ""}</article>`).join("") || '<p class="muted">Напишите поручение. Здесь будут переписка, этапы проверки и результат.</p>'}</div>
       <form id="workspace-chat" data-agent="${selectedChat}" class="ledger-tools"><input name="message" required maxlength="4000" placeholder="Написать сотруднику…" aria-label="Сообщение"><button>Отправить</button></form></section></section>`;
     renderAccount();
     return;
   }
-  const page = ["team", "team-chat", "bank", "analytics", "connections", "regulations", "approvals", "neila", "neila-bank", "neila-cash", "neila-control", "neila-tasks", "neila-archive", "neila-history", "marta", "marta-chat", "lev", "lev-chat", "rita", "rita-chat"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
+  const page = ["team", "team-chat", "bank", "analytics", "connections", "regulations", "approvals", "neila", "neila-bank", "neila-cash", "neila-control", "neila-tasks", "neila-archive", "neila-history", "finance", "finance-chat", "marta", "marta-chat", "lev", "lev-chat", "rita", "rita-chat"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
   document.querySelectorAll("nav a").forEach(link => {
     const neilaActive = page.startsWith("neila-") && link.hash === "#neila";
     if (link.hash === `#${page}` || neilaActive) link.setAttribute("aria-current", "page");
@@ -626,7 +631,9 @@ screen.addEventListener("submit", async event => {
     const profile = agentProfiles[agent];
     const response = agent === "Команда"
       ? "Марта: проверю первичные документы и ЭДО. Лев: после ответа Марты сверю влияние на 60/62. Рита: отмечу последствия для 68 и отчётности. Нейла: проверю связанные движения банка и кассы."
-      : `${agent}: приняла. Проверю: ${profile.checks.slice(0, 2).join("; ")}. Если обнаружу исключение, зафиксирую причину, передам её нужному сотруднику и верну результат в этот чат.`;
+      : agent === "Нейла"
+        ? "Поручение сохранено, но исполнитель Нейлы пока не подключён: расчёт не выполнялся и данные компании ещё не читались. Для запуска нужно выбрать организацию, период, управленческий отчёт и источник данных. После чтения здесь появятся этапы и проверяемый результат."
+        : `${agent}: приняла. Проверю: ${profile.checks.slice(0, 2).join("; ")}. Если обнаружу исключение, зафиксирую причину, передам её нужному сотруднику и верну результат в этот чат.`;
     agentChats[agent] = [...(agentChats[agent] || []), {from: "user", text: message}, {from: "agent", author: agent === "Команда" ? "Команда ОПОРЫ" : agent, text: response}];
     saveAgentChats();
     logActivity(`${agent} получила поручение в рабочем чате: ${message}`);
@@ -890,6 +897,15 @@ async function loadMonthlyControl(button) {
 
 async function startNeilaTask(taskId, routine) {
   const task = tasks.find(item => item.id === taskId);
+  if (task?.recipient === "Нейла") {
+    const result = "Не запущено: модуль управленческого расчёта ещё не подключён. Нейла не читала данные и не формировала отчёт.";
+    saveTasks(tasks.map(item => item.id === taskId ? {...item, status: "error", result} : item));
+    agentChats.Нейла = [...(agentChats.Нейла || []), {from: "agent", text: `${result} Для пилота нужны компания, период, отчёт и источник данных.`}];
+    saveAgentChats();
+    logActivity(`Нейла: задача не запущена — отсутствует контур управленческого расчёта. ${task.text}`, "error");
+    render();
+    return;
+  }
   if (task) {
     saveTasks(tasks.map(item => item.id === taskId ? {...item, status: "working", startedAt: new Date().toISOString()} : item));
     logActivity(`Нейла начала задачу: ${task.text}`, "info", oneCLink());
