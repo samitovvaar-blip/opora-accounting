@@ -564,7 +564,8 @@ async function runCashAudit(start, end) {
 function render() {
   const conversations = {home: "Зам", neila: "Кэш", "neila-chat": "Кэш", marta: "Док", "marta-chat": "Док", finance: "Нейла", "finance-chat": "Нейла", lev: "ЗУП", "lev-chat": "ЗУП", rita: "Тэкс", "rita-chat": "Тэкс", "team-chat": "Зам"};
   const route = location.hash.slice(1) || "home";
-  const selectedChat = conversations[route];\n  const employee = employees.find(item => item.name === selectedChat);
+  const selectedChat = conversations[route];
+  const employee = employees.find(item => item.name === selectedChat);
   document.querySelectorAll(".sidebar nav a").forEach(link => {
     link.toggleAttribute("aria-current", link.hash === `#${route}` || (route.startsWith("neila-") && link.hash === "#neila") || (["finance-chat", "finance"].includes(route) && link.hash === "#finance"));
     if (link.hasAttribute("aria-current")) link.setAttribute("aria-current", "page");
