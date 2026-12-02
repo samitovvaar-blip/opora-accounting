@@ -164,6 +164,15 @@ td:nth-child(2) { min-width: 185px; overflow-wrap: anywhere; }
 .data-map h2 { margin-bottom: 3px; }
 .compact-hero { padding-block: 28px; }
 .connection-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(280px, .65fr); gap: 18px; margin-top: 18px; align-items: start; }
+.settings-tabs { margin: 14px 0; }
+.regulation-links { margin-top: 18px; overflow: hidden; }
+.regulation-link-row { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-bottom: 1px solid var(--line); }
+.regulation-link-row:last-child { border-bottom: 0; }
+.regulation-avatar { width: 48px; height: 48px; }
+.regulation-link-row > div { flex: 1; min-width: 0; }
+.regulation-link-row p { margin-top: 3px; color: var(--muted); font-size: .875rem; }
+.regulation-link-row .muted { font-size: .875rem; }
+@media (max-width: 600px) { .regulation-link-row { flex-wrap: wrap; } .regulation-link-row .button, .regulation-link-row > .muted { margin-left: 62px; } }
 .connection-form, .setup-guide { padding: 20px; }
 .connection-form { display: grid; gap: 16px; }
 .connection-form fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 18px; flex-wrap: wrap; }
@@ -245,3 +254,12 @@ main, .messenger, .messenger .chat-panel, .messenger .chat-stream { min-width: 0
 .audit-launch input { padding: 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
 .sidebar nav a .nav-status.ready { color: #26734d; }
 .sidebar nav a .nav-status.building { color: var(--muted); }
+/* Match the light-only treatment of the design preview. */
+:root { color-scheme: light; }
+@media (prefers-color-scheme: dark) {
+  :root { color: var(--text); background: var(--background); }
+  body { color: var(--text); background: var(--background); }
+  .card, .sidebar, .chat-panel, .process-list { color: var(--text); background-color: var(--surface); }
+  .sidebar { background-color: #f8f8fb; }
+  input, textarea, select { color-scheme: light; }
+}
