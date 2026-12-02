@@ -11,6 +11,8 @@ import shutil
 import socket
 import ssl
 import subprocess
+import threading
+from datetime import datetime, timedelta, timezone
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -25,6 +27,8 @@ MAX_BODY = 64 * 1024
 MAX_METADATA = 32 * 1024 * 1024
 FRESH_HOSTS = {"1cfresh.com", "www.1cfresh.com"}
 ACTIVE_CONNECTION: dict[str, str] = {}
+CONNECTION_LOCK = threading.RLock()
+CHECK_INTERVAL = 3600
 SETTINGS_DIR = Path.home() / "Library" / "Application Support" / "OPORA Бухгалтерия"
 CONNECTION_FILE = SETTINGS_DIR / "connection.json"
 KEYCHAIN_SERVICE = "OPORA Бухгалтерия · 1С"
@@ -120,6 +124,8 @@ def public_connection_status() -> dict[str, object]:
         "status": settings.get("status", "not_checked"),
         "checkedAt": settings.get("checkedAt", ""),
         "error": settings.get("error", ""),
+        "checkIntervalSeconds": CHECK_INTERVAL,
+        "serviceRunning": True,
     }
 
 
@@ -133,6 +139,44 @@ def save_connection_profile(kind: str, url: str, username: str, status: str, err
         "checkedAt": datetime.now(timezone.utc).isoformat(),
         "error": error,
     })
+
+
+def check_saved_connection() -> dict[str, str]:
+    """Re-authenticate; a historical successful status is never a live session."""
+    with CONNECTION_LOCK:
+        profile = connection_settings()
+        kind = str(profile.get("kind", "fresh"))
+        url = str(profile.get("url", ""))
+        username = str(profile.get("username", ""))
+        try:
+            password = saved_password()
+            if not url or not username or not password:
+                raise ValueError("Сохраните подключение и пароль 1С в настройках рабочего сервиса.")
+            odata_url = normalize_odata_url(url, kind)
+            token = base64.b64encode(f"{username}:{password}".encode()).decode()
+            request = urllib.request.Request(odata_url + "/$metadata", headers={"Authorization": "Basic " + token})
+            with urllib.request.urlopen(request, timeout=30, context=ssl.create_default_context()) as response:
+                inspect_metadata(response.read(MAX_METADATA), response.headers.get_content_type(), response.geturl())
+            ACTIVE_CONNECTION.clear()
+            ACTIVE_CONNECTION.update(odataUrl=odata_url, token=token)
+            save_connection_profile(kind, url, username, "connected")
+            return dict(ACTIVE_CONNECTION)
+        except Exception as error:
+            ACTIVE_CONNECTION.clear()
+            message = (f"1С вернула HTTP {error.code}. Проверьте доступ OData." if isinstance(error, urllib.error.HTTPError)
+                       else str(error) if isinstance(error, ValueError)
+                       else "Нет связи с 1С. Проверьте сеть и доступность базы.")
+            save_connection_profile(kind, url, username, "error", message)
+            raise ValueError(message) from error
+
+
+def connection_monitor() -> None:
+    while True:
+        try:
+            check_saved_connection()
+        except Exception:
+            pass  # The public status contains the actionable error, never credentials.
+        threading.Event().wait(CHECK_INTERVAL)
 
 
 def inspect_metadata(xml_bytes: bytes, content_type: str = "", final_url: str = "") -> dict[str, object]:
@@ -167,7 +211,13 @@ def inspect_metadata(xml_bytes: bytes, content_type: str = "", final_url: str = 
         name for name in entity_sets
         if name.startswith("Document_") and any(word in name.lower() for word in ("кассов", "приходныйкассов", "расходныйкассов"))
     ]
-    return {"entityCount": len(entity_sets), "bankDocuments": sorted(bank_documents)[:30], "cashDocuments": sorted(cash_documents)[:30]}
+    accounting_registers = [name for name in entity_sets if name.startswith("AccountingRegister_")]
+    return {
+        "entityCount": len(entity_sets),
+        "bankDocuments": sorted(bank_documents)[:30],
+        "cashDocuments": sorted(cash_documents)[:30],
+        "accountingRegisters": sorted(accounting_registers)[:30],
+    }
 
 
 def odata_json(odata_url: str, token: str, entity: str, limit: int, start: str = "", end: str = "") -> list[dict[str, object]]:
@@ -272,6 +322,26 @@ def reconcile_bank_operations(operations: list[dict[str, object]]) -> list[dict[
     return result
 
 
+def accounting_register_schema(odata_url: str, token: str) -> dict[str, list[str]]:
+    """Return field names from metadata only, never accounting-register values."""
+    request = urllib.request.Request(
+        odata_url + "/$metadata",
+        headers={"Authorization": "Basic " + token, "Accept": "application/xml"},
+    )
+    with urllib.request.urlopen(request, timeout=20, context=ssl.create_default_context()) as response:
+        root = ElementTree.fromstring(response.read(MAX_METADATA))
+    entity_types = {
+        element.attrib.get("Name", ""): element.attrib.get("EntityType", "").rsplit(".", 1)[-1]
+        for element in root.iter()
+        if element.tag.endswith("EntitySet") and element.attrib.get("Name", "").startswith("AccountingRegister_Хозрасчетный")
+    }
+    types = {element.attrib.get("Name", ""): element for element in root.iter() if element.tag.endswith("EntityType")}
+    return {
+        entity: sorted(child.attrib["Name"] for child in types.get(type_name, []) if child.tag.endswith("Property") and child.attrib.get("Name"))
+        for entity, type_name in entity_types.items()
+    }
+
+
 class Handler(SimpleHTTPRequestHandler):
     server_version = "OPORA-Accounting/0.1"
 
@@ -288,13 +358,17 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self) -> None:
+        if self.path == "/api/1c/cash-audit/latest":
+            path = SETTINGS_DIR / "cash-audit.json"
+            self.send_json(HTTPStatus.OK, {"report": json.loads(path.read_text()) if path.exists() else None})
+            return
         if self.path == "/api/1c/status":
             self.send_json(HTTPStatus.OK, public_connection_status())
             return
         super().do_GET()
 
     def do_POST(self) -> None:
-        if self.path not in {"/api/1c/test", "/api/1c/bank-preview", "/api/1c/monthly-preview", "/api/1c/reconcile"}:
+        if self.path not in {"/api/1c/test", "/api/1c/bank-preview", "/api/1c/monthly-preview", "/api/1c/reconcile", "/api/1c/accounting-schema", "/api/1c/cash-audit"}:
             self.send_json(HTTPStatus.NOT_FOUND, {"error": "Маршрут не найден."})
             return
         try:
@@ -302,6 +376,16 @@ class Handler(SimpleHTTPRequestHandler):
             if length <= 0 or length > MAX_BODY:
                 raise ValueError("Некорректный размер запроса.")
             payload = json.loads(self.rfile.read(length))
+            if self.path == "/api/1c/cash-audit":
+                from cash_control import analyze
+                report = analyze(check_saved_connection(), str(payload.get("start", "")), str(payload.get("end", "")))
+                target = SETTINGS_DIR / "cash-audit.json"
+                temporary = target.with_suffix(".tmp")
+                temporary.write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
+                os.chmod(temporary, 0o600)
+                temporary.replace(target)
+                self.send_json(HTTPStatus.OK, {"report": report})
+                return
             if self.path == "/api/1c/reconcile":
                 rows = payload.get("operations", [])
                 if not isinstance(rows, list):
@@ -314,6 +398,11 @@ class Handler(SimpleHTTPRequestHandler):
                 start = str(payload.get("start", ""))
                 end = str(payload.get("end", ""))
                 self.send_json(HTTPStatus.OK, {"ok": True, "operations": account_preview(ACTIVE_CONNECTION["odataUrl"], ACTIVE_CONNECTION["token"], 300, start, end)})
+                return
+            if self.path == "/api/1c/accounting-schema":
+                if not ACTIVE_CONNECTION:
+                    raise ValueError("Сначала подтвердите подключение к 1С на странице «Подключения»." )
+                self.send_json(HTTPStatus.OK, {"ok": True, "fields": accounting_register_schema(ACTIVE_CONNECTION["odataUrl"], ACTIVE_CONNECTION["token"])})
                 return
             profile = connection_settings()
             kind = str(payload.get("kind") or profile.get("kind", "fresh"))
@@ -368,4 +457,5 @@ class Handler(SimpleHTTPRequestHandler):
 if __name__ == "__main__":
     port = int(os.environ.get("OPORA_PORT", "8787"))
     print(f"ОПОРА Бухгалтерия: http://127.0.0.1:{port}")
+    threading.Thread(target=connection_monitor, daemon=True).start()
     ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
