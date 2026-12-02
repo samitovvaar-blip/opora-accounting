@@ -4,21 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ОПОРА Бухгалтерия</title>
-<link rel="stylesheet" href="app/styles.css?v=20261129-1">
+<link rel="stylesheet" href="app/styles.css?v=20261202-2">
 <script defer src="app/bank.js"></script>
 <script type="module" src="app/firebase.js"></script>
-<script defer src="app/ui.js?v=20261129-1"></script>
+<script defer src="app/ui.js?v=20261202-2"></script>
 </head>
 <body>
 <aside class="sidebar">
   <a class="brand" href="#home"><span class="mark spiral" aria-hidden="true"><i></i><i></i><i></i></span><span>ИИ<small>Бухгалтерия</small></span></a>
   <nav aria-label="Основная навигация">
-    <a href="#home">Зам</a>
-    <a href="#neila">Кэш</a>
-    <a href="#marta">Док</a>
-    <a href="#lev">Пэй</a>
-    <a href="#rita">Тэкс</a>
-    <a href="#team-chat">Чат с Замом</a>
+    <a href="#home" data-agent="Зам">Зам</a>
+    <a href="#neila" data-agent="Кэш">Кэш</a>
+    <a href="#finance" data-agent="Нейла">Нейла</a>
+    <a href="#marta" data-agent="Док">Док</a>
   </nav>
   <div class="sidebar-bottom"><a class="settings-link" href="#connections">Настройки</a><div id="account" class="account" aria-live="polite"></div></div>
   <span class="local">Защищённое рабочее место</span>
