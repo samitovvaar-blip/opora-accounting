@@ -177,3 +177,7 @@ body.settings-mode .sidebar nav { display:none; }
   .project-integration { grid-template-columns:17px 80px 1fr; }
   .client-preview-shell { margin:12px auto;padding:20px; }
 }
+
+
+.common-chat-icon { display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:50%;background:#E7EAF7;color:#526C9A; }
+.common-chat-icon svg { width:22px;height:22px;display:block; }
