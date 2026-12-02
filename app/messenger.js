@@ -1,0 +1,170 @@
+(() => {
+  "use strict";
+
+  const projectKey = "opora-accounting:project-agents:v1";
+  const agents = [
+    ["Кэш", "Банк, касса и деньги", "#neila"],
+    ["Нейла", "Управленческий учёт", "#finance"],
+    ["Док", "Первичные документы", "#marta"],
+    ["ЗУП", "Зарплата и кадры", "#lev"],
+    ["Тэкс", "Налоги и отчётность", "#rita"],
+  ];
+  const escape = value => String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+  let currentChatFilter = "all";
+  const readSetup = () => {
+    try { return JSON.parse(localStorage.getItem(projectKey)) || {agents: agents.map(a => a[0]), oneCAgents: []}; }
+    catch { return {agents: agents.map(a => a[0]), oneCAgents: []}; }
+  };
+  const routeAgent = () => {
+    const map = {home:"Зам",neila:"Кэш","neila-chat":"Кэш",marta:"Док","marta-chat":"Док",finance:"Нейла","finance-chat":"Нейла",lev:"ЗУП","lev-chat":"ЗУП",rita:"Тэкс","rita-chat":"Тэкс","team-chat":"Зам"};
+    return map[location.hash.slice(1) || "home"] || "";
+  };
+  const createMenu = () => {
+    let menu = document.querySelector("#messenger-menu");
+    if (menu) return menu;
+    menu = document.createElement("dialog");
+    menu.id = "messenger-menu";
+    menu.className = "messenger-menu";
+    menu.setAttribute("aria-label", "Меню приложения");
+    menu.innerHTML = `<div class="messenger-menu-head"><strong>ИИ Бухгалтерия</strong><button type="button" class="secondary" data-close-menu>Закрыть</button></div><a href="#home">Заместитель</a>${agents.map(a => `<a href="${a[2]}">${a[0]}</a>`).join("")}<hr><a href="#connections">Настройки проекта и интеграции</a><a href="#regulations">Регламенты и агенты</a><div id="messenger-account" class="account"></div>`;
+    document.body.append(menu);
+    return menu;
+  };
+
+  function makeChatList(shell, selected) {
+    if (shell.querySelector(".chat-list")) return;
+    const navItems = [...document.querySelectorAll(".sidebar nav a[data-agent]")];
+    const rows = [{name:"Зам", role:"Заместитель главного бухгалтера", href:"#home", kind:"team"}, ...agents.map(([name, role, href]) => ({name, role, href, kind:"work"}))];
+    const connection = document.querySelector("#screen .connection-strip strong")?.textContent || "Проверить подключение 1С";
+    const list = document.createElement("aside");
+    list.className = "chat-list card";
+    list.setAttribute("aria-label", "Список чатов");
+    list.innerHTML = `<header class="chat-list-head"><a class="brand" href="#home"><span class="mark spiral" aria-hidden="true"><i></i><i></i><i></i></span><span>ИИ<small>Бухгалтерия</small></span></a><button type="button" class="icon-button" data-menu-open aria-label="Открыть меню">☰</button></header><label class="chat-search"><span>⌕</span><input id="chat-search" type="search" placeholder="Поиск по чатам" aria-label="Поиск по чатам"></label><div class="chat-filters"><button type="button" data-chat-filter="all" aria-selected="true">Все</button><button type="button" data-chat-filter="team">Команда</button><button type="button" data-chat-filter="work">Рабочие</button></div><div class="chat-list-scroll">${rows.map(row => {
+      const source = navItems.find(a => a.dataset.agent === row.name);
+      const avatar = source?.querySelector(".agent-avatar")?.outerHTML || `<span class="agent-avatar list-avatar"><span>${row.name.slice(0,1)}</span></span>`;
+      const status = source?.querySelector(".nav-status")?.textContent || (row.name === "Зам" ? "Обзор команды" : "Почти готово");
+      return `<a class="chat-list-row ${selected === row.name ? "selected" : ""}" data-chat-name="${escape(row.name)}" data-chat-kind="${row.kind}" href="${row.href}">${avatar}<span class="chat-list-copy"><strong>${escape(row.name)}</strong><small>${escape(row.role)}</small><span class="chat-preview">${escape(status)}</span></span><span class="chat-list-meta"><small>${row.name === "Зам" ? "Обзор" : ""}</small><i class="status-dot ${row.name === "Зам" || /готов|работает/i.test(status) ? "ready" : "building"}" title="${escape(status)}"></i></span></a>`;
+    }).join("")}</div><footer class="chat-list-footer"><span>Подключения проекта</span><a href="#connections"><i class="status-dot ${/подключена/i.test(connection) ? "ready" : "building"}"></i>${escape(connection)}</a><a href="#connections">Настроить агентов и интеграции →</a></footer>`;
+    shell.prepend(list);
+  }
+
+  function injectProjectSetup(screen) {
+    const target = screen.querySelector(".connection-grid");
+    if (!target || screen.querySelector(".project-setup")) return;
+    const setup = readSetup();
+    const card = document.createElement("section");
+    card.className = "project-setup card";
+    card.innerHTML = `<div class="setup-heading"><div><h2>Команда этого проекта</h2><p>Выберите нужные участки. У каждого сотрудника свой доступ к интеграциям.</p></div><span class="optional-badge">Под ваш бизнес</span></div><div class="project-profile-fields"><label>Тип бизнеса<select data-project-profile="businessType"><option value="">Выберите</option><option>ИП</option><option>ООО</option></select></label><label>Сотрудники<select data-project-profile="hasEmployees"><option value="">Не указано</option><option value="yes">Есть</option><option value="no">Нет</option></select></label><p>1С подключать необязательно. Например, оставьте Тэкса и Нейлу, если нужны только налоги и управленческий учёт.</p></div><div class="project-agent-grid">${agents.map(([name, role]) => `<article class="project-agent"><div class="project-agent-title"><div class="avatar-placeholder">${name.slice(0,1)}</div><div><strong>${name}</strong><small>${role}</small></div><label class="switch-label"><input type="checkbox" data-project-agent="${name}" ${setup.agents.includes(name) ? "checked" : ""}><span>В команде</span></label></div><div class="project-agent-connection"><label><input type="checkbox" data-agent-onec="${name}" ${setup.oneCAgents.includes(name) ? "checked" : ""} ${setup.agents.includes(name) ? "" : "disabled"}> Дать доступ к 1С</label><small>Подключение 1С общее, доступ у каждого сотрудника включается отдельно</small></div></article>`).join("")}</div><p class="muted project-hint">Параметры относятся только к текущему проекту и сохраняются в этом рабочем месте.</p>`;
+    const saved = readSetup();
+    card.querySelector('[data-project-profile="businessType"]').value = saved.businessType || "";
+    card.querySelector('[data-project-profile="hasEmployees"]').value = saved.hasEmployees === true ? "yes" : saved.hasEmployees === false ? "no" : "";
+    target.before(card);
+    target.insertAdjacentHTML("beforebegin", `<header class="hero compact-hero integrations-heading"><div><h2>Интеграции проекта</h2><p>Подключайте только нужные сервисы; 1С остаётся необязательной.</p></div></header><section class="integration-cards">${[{name:"1С",detail:"Бухгалтерская база и документы",state:"Подключение и проверка",active:false},{name:"Google Диск",detail:"Архив и рабочие материалы",state:"Можно подключить отдельно",active:false},{name:"ЭДО",detail:"СБИС · Контур · Астрал",state:"Подключение в разработке",active:false},{name:"Банк",detail:"Банковские выписки",state:"Через 1С или отдельный источник",active:false},{name:"ФНС",detail:"Налоги, отчётность и статусы приёма",state:"Подключение в разработке",active:false}].map(item => `<article class="integration-card"><span class="integration-state-dot ${item.active ? "ready" : ""}"></span><div><strong>${item.name}</strong><small>${item.detail}</small></div><span class="integration-state">${item.state}</span></article>`).join("")}</section>`);
+  }
+
+  function applyChatFilters() {
+    const query = (document.querySelector("#chat-search")?.value || "").toLocaleLowerCase("ru-RU");
+    document.querySelectorAll(".chat-list-row").forEach(row => {
+      const kind = currentChatFilter === "team" ? "team" : currentChatFilter === "work" ? "work" : "";
+      row.hidden = !row.textContent.toLocaleLowerCase("ru-RU").includes(query) || Boolean(kind && row.dataset.chatKind !== kind);
+    });
+  }
+
+  function decorate() {
+    const screen = document.querySelector("#screen");
+    if (!screen) return;
+    const selected = routeAgent();
+    const shell = screen.querySelector(".messenger");
+    document.body.classList.toggle("messenger-mode", Boolean(shell));
+    if (shell) {
+      shell.classList.toggle("director-chat", selected === "Зам");
+      shell.classList.toggle("agent-chat", Boolean(selected && selected !== "Зам"));
+      const panel = shell.querySelector(".chat-panel");
+      shell.querySelector(".process-list")?.remove();
+      makeChatList(shell, selected);
+      const heading = panel?.querySelector(".chat-topbar, .ledger-heading");
+      if (heading) {
+        heading.classList.add("chat-topbar");
+        if (!heading.querySelector("[data-menu-open]")) heading.insertAdjacentHTML("afterbegin", `<button type="button" class="icon-button chat-back" data-chat-back aria-label="К списку чатов">‹</button><button type="button" class="icon-button chat-menu-mobile" data-menu-open aria-label="Меню">☰</button>`);
+        if (!heading.querySelector(".chat-top-actions")) heading.insertAdjacentHTML("beforeend", `<div class="chat-top-actions"><button type="button" class="icon-button" data-menu-open aria-label="Настройки и интеграции">⋯</button></div>`);
+      }
+      if (panel && !panel.querySelector(".chat-resources")) panel.querySelector(".chat-topbar")?.insertAdjacentHTML("afterend", `<div class="chat-resources"><span>Материалы</span><a href="https://drive.google.com/drive/folders/1HDdG-Ax6AYJNzDAdyT_BXkQ4y9Fupqa0?dmr=1&ec=wgc-drive-%5Bmodule%5D-goto" target="_blank" rel="noopener">Google Диск</a><a href="#regulations">Регламент</a><a href="#connections">1С · подключение</a></div>`);
+      const composer = panel?.querySelector("#workspace-chat");
+      if (composer && !composer.classList.contains("chat-composer")) {
+        composer.classList.add("chat-composer");
+        const input = composer.querySelector('[name="message"]');
+        if (input && input.tagName !== "TEXTAREA") {
+          input.placeholder = "Сообщение…";
+          input.classList.add("composer-input");
+        }
+        if (!composer.querySelector('[name="attachment"]')) composer.insertAdjacentHTML("afterbegin", `<label class="attach-button" title="Прикрепить документ">＋<input type="file" name="attachment" hidden></label>`);
+        const send = composer.querySelector("button[type=submit],button:not([type])");
+        if (send) { send.classList.add("send-button"); send.setAttribute("aria-label","Отправить сообщение"); send.textContent = "➤"; }
+      }
+      const menu = createMenu();
+      const accountTarget = menu.querySelector("#messenger-account");
+      const accountSource = document.querySelector("#account");
+      if (accountTarget && accountSource && accountTarget.innerHTML !== accountSource.innerHTML) accountTarget.innerHTML = accountSource.innerHTML;
+    } else {
+      document.body.classList.remove("messenger-mode");
+      if (location.hash === "#connections" || location.hash === "#regulations") injectProjectSetup(screen);
+    }
+  }
+
+  document.addEventListener("click", event => {
+    if (event.target.closest("[data-menu-open]")) { const menu = createMenu(); if (!menu.open) menu.showModal(); }
+    if (event.target.closest("[data-close-menu]")) document.querySelector("#messenger-menu")?.close();
+    if (event.target.closest("[data-close-menu]")) document.querySelector("#messenger-menu")?.close();
+    if (event.target.closest("[data-chat-back]")) location.hash = "home";
+    const filter = event.target.closest("[data-chat-filter]");
+    if (filter) {
+      currentChatFilter = filter.dataset.chatFilter;
+      document.querySelectorAll("[data-chat-filter]").forEach(button => button.setAttribute("aria-selected", String(button === filter)));
+      applyChatFilters();
+    }
+    if (event.target.closest("#messenger-menu a")) document.querySelector("#messenger-menu")?.close();
+    if (event.target.closest("#messenger-account #sign-in")) window.NeilaAuth?.signIn();
+    if (event.target.closest("#messenger-account #sign-out")) window.NeilaAuth?.signOut();
+  });
+  document.addEventListener("input", event => {
+    if (event.target.id === "chat-search") {
+      applyChatFilters();
+    }
+    if (event.target.name === "attachment") {
+      const send = event.target.closest("form")?.querySelector("button[type=submit],button:not([type])");
+      if (send && event.target.files?.[0]) send.title = `Прикреплён файл: ${event.target.files[0].name}`;
+    }
+  });
+  window.addEventListener("opora-auth", () => {
+    const target = document.querySelector("#messenger-account");
+    const source = document.querySelector("#account");
+    if (target && source) target.innerHTML = source.innerHTML;
+  });
+  document.addEventListener("submit", event => {
+    const form = event.target.closest("#workspace-chat");
+    if (!form) return;
+    const file = form.querySelector('[name="attachment"]')?.files?.[0];
+    const message = form.querySelector('[name="message"]');
+    if (file && message && !message.value.includes(`[Файл: ${file.name}]`)) message.value = `${message.value.trim()}\n[Файл: ${file.name}]`;
+  }, true);
+  document.addEventListener("change", event => {
+    if (!event.target.matches("[data-project-agent],[data-agent-onec],[data-project-profile]")) return;
+    const state = readSetup();
+    if (event.target.dataset.projectAgent) {
+      const name = event.target.dataset.projectAgent;
+      state.agents = event.target.checked ? [...new Set([...state.agents, name])] : state.agents.filter(agent => agent !== name);
+      if (!event.target.checked) state.oneCAgents = state.oneCAgents.filter(agent => agent !== name);
+    } else if (event.target.dataset.agentOnec) {
+      const name = event.target.dataset.agentOnec;
+      state.oneCAgents = event.target.checked ? [...new Set([...state.oneCAgents, name])] : state.oneCAgents.filter(agent => agent !== name);
+    } else {
+      const key = event.target.dataset.projectProfile;
+      state[key] = key === "hasEmployees" ? (event.target.value === "" ? null : event.target.value === "yes") : event.target.value;
+    }
+    localStorage.setItem(projectKey, JSON.stringify(state));
+    decorate();
+  });
+  window.addEventListener("hashchange", () => { document.querySelector("#messenger-menu")?.close(); decorate(); });
+  new MutationObserver(decorate).observe(document.querySelector("#screen") || document.body, {childList:true, subtree:true});
+  decorate();
+})();
