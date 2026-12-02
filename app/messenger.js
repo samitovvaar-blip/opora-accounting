@@ -28,7 +28,7 @@
     menu.id = "messenger-menu";
     menu.className = "messenger-menu";
     menu.setAttribute("aria-label", "Меню приложения");
-    menu.innerHTML = `<div class="messenger-menu-head"><strong>Меню</strong><button type="button" class="icon-button menu-close" data-close-menu aria-label="Закрыть меню">×</button></div><nav class="messenger-menu-links" aria-label="Настройки приложения"><a href="#connections"><span class="menu-link-icon" aria-hidden="true">⚙</span><span><strong>Настройки</strong><small>Проект и интеграции</small></span></a><a href="#regulations"><span class="menu-link-icon" aria-hidden="true">▤</span><span><strong>Регламенты и агенты</strong><small>Правила работы команды</small></span></a></nav><div id="messenger-account" class="account"></div>`;
+    menu.innerHTML = `<div class="messenger-menu-head"><strong>Меню</strong><button type="button" class="icon-button menu-close" data-close-menu aria-label="Закрыть меню">×</button></div><nav class="messenger-menu-links" aria-label="Настройки приложения"><a href="#settings"><span class="menu-link-icon" aria-hidden="true">⚙</span><span><strong>Настройки</strong><small>Проект и интеграции</small></span></a><a href="#regulations"><span class="menu-link-icon" aria-hidden="true">▤</span><span><strong>Регламенты и агенты</strong><small>Правила работы команды</small></span></a></nav><div id="messenger-account" class="account"></div>`;
     document.body.append(menu);
     return menu;
   };
