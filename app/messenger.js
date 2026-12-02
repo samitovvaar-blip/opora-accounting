@@ -48,7 +48,7 @@
     const clientMode = workspaceMode() === "client";
     const client = clientMode ? selectedClient() : null;
     const allowedAgents = clientMode ? (client?.agents || []) : null;
-    if (clientMode) currentChatFolder = selected === "Нейла" ? "Команда" : "Бухгалтерия";
+    currentChatFolder = clientMode ? (selected === "Нейла" ? "Команда" : "Бухгалтерия") : "Команда";
     const groups = clientMode ? [
       {title:"Команда", rows: allowedAgents.includes("Нейла") ? [{name:"Нейла",label:"Нейла",role:"Управленческий учёт",href:"#finance",kind:"primary"}] : []},
       {title:"Бухгалтерия", rows: agents.filter(([name]) => name !== "Нейла" && allowedAgents.includes(name)).map(([name, role, href]) => ({name,label:name,role,href,kind:"accounting"}))}
