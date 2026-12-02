@@ -6,10 +6,10 @@ from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
 
-def read_all(connection, path, params=None, max_rows=50000):
+def read_all(connection, path, params=None, max_rows=50000, page_size=500):
     rows = []
     while len(rows) < max_rows:
-        query = {"$format": "json", "$top": "500", "$skip": str(len(rows)), **(params or {})}
+        query = {"$format": "json", "$top": str(page_size), "$skip": str(len(rows)), **(params or {})}
         url = connection["odataUrl"] + "/" + quote(path, safe="/(),'=$") + "?" + urlencode(query, quote_via=quote)
         with urlopen(Request(url, headers={"Authorization": "Basic " + connection["token"]}), timeout=60) as response:
             raw = response.read(32 * 1024 * 1024 + 1)
@@ -20,7 +20,7 @@ def read_all(connection, path, params=None, max_rows=50000):
         if not isinstance(page, list):
             raise ValueError("1С вернула неожиданный формат списка.")
         rows.extend(page)
-        if not page or (len(page) < 500 and not payload.get("odata.nextLink") and not payload.get("d", {}).get("__next")):
+        if not page or (len(page) < page_size and not payload.get("odata.nextLink") and not payload.get("d", {}).get("__next")):
             return rows
     raise ValueError("Достигнут предел чтения. Полнота данных не подтверждена; сократите период.")
 
@@ -76,7 +76,7 @@ def analyze(connection, start, end):
         cursor = next_month
     documents, issues = [], []
     for entity, direction in [("ПоступлениеНаРасчетныйСчет", "in"), ("СписаниеСРасчетногоСчета", "out")]:
-        rows = read_all(connection, "Document_" + entity, {"$orderby": "Date,Ref_Key", "$filter": f"Date ge datetime'{start}T00:00:00' and Date lt datetime'{last + timedelta(days=1)}T00:00:00'"})
+        rows = read_all(connection, "Document_" + entity, {"$orderby": "Date,Ref_Key", "$select": "Date,Number,Posted,DeletionMark,СуммаДокумента,Ref_Key", "$filter": f"Date ge datetime'{start}T00:00:00' and Date lt datetime'{last + timedelta(days=1)}T00:00:00'"}, page_size=5000)
         for row in rows:
             day = str(row.get("Date", ""))[:10]
             if not start <= day <= end:
