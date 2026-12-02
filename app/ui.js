@@ -37,7 +37,7 @@ const avatarShapes = {
   Зам: {key: "zam", color: "#16304F", tint: "#DCE3F0", path: "M74.3 50.3 C74.3 58.7 63.4 72.6 57.3 76.7 C51.2 80.9 42.8 78.7 37.7 75.2 C32.5 71.6 26.2 63.7 26.3 55.3 C26.4 46.9 33.4 29.3 38.5 24.5 C43.7 19.7 51.2 22.2 57.1 26.5 C63.1 30.8 74.3 42.0 74.3 50.3Z", eyes: [[40,45],[54,45]]},
   Кэш: {key: "kesh", color: "#12A37A", tint: "#D7F2E8", path: "M83.4 56.5 C83.6 62.5 68.8 66.0 61.9 68.6 C55.0 71.3 48.2 74.0 42.2 72.5 C36.2 71.0 29.5 64.2 26.1 59.5 C22.7 54.8 19.7 49.4 21.9 44.5 C24.1 39.5 33.0 31.8 39.5 29.9 C46.0 28.0 53.6 28.6 60.9 33.0 C68.3 37.4 83.3 50.6 83.4 56.5Z", eyes: [[40,46.5],[54,46.5]]},
   Док: {key: "dok", color: "#F0533E", tint: "#FDE0DB", path: "M75.8 46.8 C76.6 54.6 71.4 68.4 66.0 73.3 C60.6 78.2 49.3 80.9 43.2 76.1 C37.0 71.3 29.5 52.9 28.9 44.5 C28.4 36.2 34.5 29.0 39.9 26.0 C45.2 23.0 55.2 22.9 61.2 26.4 C67.2 29.8 75.0 38.9 75.8 46.8Z", eyes: [[39.5,45],[53.5,45]]},
-  Зуп: {key: "zuper", color: "#F28B36", tint: "#FFF0DE", path: "M72.7 52.6 C73.9 58.9 72.5 63.8 67.2 67.9 C61.9 71.9 47.2 78.6 40.6 76.8 C34.0 74.9 29.4 62.5 27.5 56.7 C25.6 50.9 26.9 47.1 29.1 42.1 C31.3 37.1 35.3 28.8 40.5 26.7 C45.7 24.6 54.8 25.3 60.2 29.6 C65.6 33.9 71.5 46.2 72.7 52.6Z", eyes: [[41.5,44],[55.5,44]]},
+  ЗУП: {key: "zuper", color: "#F28B36", tint: "#FFF0DE", path: "M72.7 52.6 C73.9 58.9 72.5 63.8 67.2 67.9 C61.9 71.9 47.2 78.6 40.6 76.8 C34.0 74.9 29.4 62.5 27.5 56.7 C25.6 50.9 26.9 47.1 29.1 42.1 C31.3 37.1 35.3 28.8 40.5 26.7 C45.7 24.6 54.8 25.3 60.2 29.6 C65.6 33.9 71.5 46.2 72.7 52.6Z", eyes: [[41.5,44],[55.5,44]]},
   Тэкс: {key: "nalog", color: "#627EAE", tint: "#E5EBF6", path: "M78.9 51.3 C78.1 58.1 66.7 68.4 60.3 72.7 C53.9 77.0 45.4 79.4 40.2 77.1 C35.0 74.9 31.6 64.3 29.1 59.0 C26.7 53.8 22.6 51.0 25.6 45.8 C28.7 40.5 41.0 29.7 47.6 27.4 C54.2 25.2 60.0 28.0 65.2 32.0 C70.4 36.0 79.7 44.5 78.9 51.3Z", eyes: [[40.5,43.5],[54.5,43.5]]},
   Нейла: {key: "neila", color: "#2494D1", tint: "#DDF3FF", path: "M80.7 52.7 C80.9 59.8 73.6 71.9 66.6 76.1 C59.6 80.4 45.3 79.8 38.9 78.2 C32.6 76.6 30.6 73.6 28.5 66.4 C26.5 59.2 23.2 40.8 26.7 34.7 C30.2 28.7 43.0 30.3 49.4 30.1 C55.9 29.9 60.2 29.7 65.4 33.4 C70.6 37.2 80.5 45.5 80.7 52.7Z", eyes: [[42,44],[56,44]]},
 };
@@ -50,16 +50,16 @@ function agentAvatar(name, extraClass = "") {
 
 const employees = [
   {name: "Кэш", role: "Банк, касса и денежные средства", status: "Почти готово", note: "Сначала сверяет банковскую выписку с ОСВ 51; к документам 1С переходит для разбора найденных расхождений.", href: "#neila", avatar: "К", point: "50 · 51 · 55 · 57"},
-  {name: "Нейла", role: "Управленческий учёт", status: "Почти готово", note: "ДДС, ОПиУ, платёжный календарь и управленческие показатели.", href: "#finance", avatar: "Н", point: "ДДС · ОПиУ"},
-  {name: "Док", role: "Первичные документы и расчёты", status: "Почти готово", note: "Первичка, взаиморасчёты и акты сверки.", href: "#marta", avatar: "Д", point: "19 · 60 · 62 · 76"},
-  {name: "Зуп", role: "Зарплата и кадры", status: "В разработке", note: "Зарплата, НДФЛ, взносы и кадры.", href: "#lev", avatar: "З", point: "70 · НДФЛ · кадры"},
+  {name: "Нейла", role: "Управленческий учёт", status: "Не запущена", note: "Есть кабинет и чат, но расчётный агент ещё не выполняет задачи. Для пилота нужно выбрать источник данных и первый отчёт.", href: "#finance", avatar: "Н", point: "ДДС · ОПиУ"},
+  {name: "Док", role: "Первичные документы и расчёты", status: "Почти готово", note: "Собирает и проверяет первичку, оформляет поступления и реализации, контролирует сверки и задолженность по контрагентам.", href: "#marta", avatar: "Д", point: "60 · 62"},
+  {name: "ЗУП", role: "Зарплата, кадры и подотчёт", status: "Сбор регламентов", note: "В БП ведёт счета 70 и 71, авансовые отчёты и зарплату; в ЗУП — кадровые документы и начисления.", href: "#lev", avatar: "З", point: "70 · 71 · кадры"},
   {name: "Тэкс", role: "Налоги и отчётность", status: "В разработке", note: "Налоги, декларации и сроки.", href: "#rita", avatar: "Т", point: "68 · отчётность"},
 ];
 
 const agentProfiles = {
-  Док: {title: "Документы и расчёты", subtitle: "Первичка, поставщики, покупатели и акты сверки", accounts: "60 · 62 · 76", sources: "1С · ЭДО · договоры", checks: ["Документ из ЭДО есть в 1С", "Контрагент и договор определены", "Акт сверки подтверждён"], queue: "Документы и расчёты, требующие внимания", tools: ["Открыть первичку", "Сформировать сверку"], handoff: "Передаёт Кэшу: подтверждённые документы для разнесения денег."},
-  Зуп: {title: "Зарплата и кадры", subtitle: "Зарплата, НДФЛ, взносы и кадры", accounts: "70 · НДФЛ и взносы", sources: "1С · табель · кадры", checks: ["Зарплата начислена", "Табель сходится", "Ведомость готова"], queue: "Начисления и кадровые исключения", tools: ["Открыть начисления", "Проверить табель"], handoff: "Передаёт Тэксу начисления для налоговой проверки."},
-  Тэкс: {title: "Налоги и отчётность", subtitle: "Налоги, декларации и сроки", accounts: "68 · декларации", sources: "ОСВ · регистры 1С", checks: ["Налог начислен и оплачен", "Декларация подготовлена", "Сроки контролируются"], queue: "Налоги и отчётность, требующие внимания", tools: ["Открыть ОСВ 68", "Проверить календарь"], handoff: "Передаёт Заму готовность периода и вопросы для решения."},
+  Док: {title: "Первичные документы и расчёты", subtitle: "Первичка из ЭДО, почты и сканов; счета 60 и 62", accounts: "60 · 62", sources: "1С · СБИС · Контур · Астрал · почта · сканы", checks: ["Документ распознан: реквизиты, строки, сумма и НДС", "Контрагент, договор и основание сопоставлены с 1С", "Нет дубля и необъяснённого расхождения", "Поступление или реализация создано и проведено по правилам", "Монитор сверки 60/62 проверен в конце месяца"], workflow: ["Собирает входящие и исходящие документы из ЭДО, почты и загрузок", "Распознаёт PDF, сканы и фотографии; извлекает реквизиты, строки, сумму и НДС", "Сопоставляет контрагента, договор, заказ и документ-основание в 1С", "Для поставщика готовит поступление; для клиента — реализацию", "Проводит однозначные совпадения по правилам компании; спорное оставляет бухгалтеру", "В конце месяца проверяет монитор сверки по 60 и 62, статусы и задолженности"], queue: "Документы и сверки, требующие решения", tools: ["Открыть входящие документы", "Проверить монитор сверки"], handoff: "Передаёт Кэшу подтверждённые документы и сведения о расчётах с контрагентами."},
+  ЗУП: {title: "Зарплата, кадры и подотчёт", subtitle: "Участок зависит от базы: БП или ЗУП", accounts: "70 · 71", sources: "1С:БП · 1С:ЗУП · кадровые документы · чеки", checks: ["Сотрудник и его условия определены по 1С", "Зарплата рассчитана по данным кадрового учёта", "Ведомость и платёжный документ подготовлены", "Подотчётные расходы подтверждены первичными документами", "Авансовый отчёт создан по командировке и чекам", "Сальдо и расчёты по 70/71 проверены"], workflow: ["Определяет рабочую базу: Бухгалтерия предприятия или ЗУП", "В БП контролирует 70 и 71; в ЗУП ведёт кадровые данные и зарплатные начисления", "По переводу командировочных на 71 собирает чеки, документы по проживанию и другие подтверждения", "Сопоставляет расходы с сотрудником, назначением аванса и первичными документами", "Готовит авансовый отчёт и контролирует закрытие подотчёта по 71", "Берёт ставку и условия начисления из данных сотрудника в 1С и кадровых документов", "Рассчитывает зарплату, готовит ведомость и платёжный документ в 1С", "Спорные расходы, неполные подтверждения и расхождения передаёт бухгалтеру"], queue: "Начисления, кадровые и подотчётные исключения", tools: ["Проверить расчёты 70/71", "Подготовить авансовый отчёт"], handoff: "Передаёт Тэксу суммы начислений и налоговые данные для проверки."},
+  Тэкс: {title: "Налоги и отчётность", subtitle: "Обязанности по режиму, декларации и сроки", accounts: "Налоговый профиль", sources: "1С или подтверждённые внешние регистры · ФНС", checks: ["Режим, объект и период подтверждены", "Обязанности определены по профилю и фактическим операциям", "Форма соответствует налоговому периоду", "Расчёт связан с источниками компании", "Проект согласован бухгалтером до отправки"], workflow: ["Определяет ИП/ООО, налоговый режим, объект, регион, НДС, сотрудников и операции", "Сверяет обязательства и сроки с актуальными официальными источниками ФНС", "Берёт суммы из 1С либо из подключённых книг и подтверждённых документов", "Формирует проект по версии формы, действующей для этого периода", "Показывает расчёт, источники, пропуски и контрольные соотношения", "Передаёт проект бухгалтеру; без согласования не подписывает и не отправляет", "После отдельной отправки проверяет квитанцию и статус приёма"], queue: "Налоги, сроки и проекты отчётности на согласование", tools: ["Определить налоговые обязанности", "Подготовить проект отчёта"], handoff: "Передаёт Заму календарь обязанностей, статус подготовки и вопросы по неполным данным."},
 };
 
 try {
@@ -117,10 +117,11 @@ function taskButton(name) {
 }
 
 function employeeStatus(employee) {
-  if (["Док", "Нейла", "Зуп", "Тэкс"].includes(employee.name)) return {label: ["Док", "Нейла"].includes(employee.name) ? "Почти готово" : "В разработке", tone: ["Док", "Нейла"].includes(employee.name) ? "ready" : "building", note: employee.note};
   const openTasks = tasks.filter(task => task.recipient === employee.name && task.status === "new").length;
+  if (["Док", "Кэш"].includes(employee.name)) return {label: "Почти готов", tone: "ready", note: employee.note};
+  if (employee.name === "ЗУП" || employee.name === "Тэкс") return {label: "Сбор регламентов", tone: "building", note: employee.note};
+  if (employee.name === "Нейла") return {label: "Не запущена", tone: "building", note: employee.note};
   if (employee.name !== "Кэш") {
-    if (["Док", "Нейла"].includes(employee.name)) return {label: "Почти готово", tone: "ready", note: employee.note};
     if (openTasks) return {label: `Новая задача · ${openTasks}`, tone: "attention", note: "Ожидает запуска функционального модуля."};
     return {label: "В разработке", tone: "building", note: "Функциональный модуль ещё не включён."};
   }
@@ -227,6 +228,7 @@ function nonBank(page) {
       <nav class="subnav"><a href="#${page}" aria-current="page">Кабинет</a><a href="#team-chat">Командный чат</a></nav>
       <section class="metrics"><div class="card metric"><span>Контур контроля</span><strong>${escapeHtml(profile.accounts)}</strong></div><div class="card metric"><span>Источники</span><strong>${escapeHtml(profile.sources)}</strong></div><div class="card metric"><span>Статус</span><strong>Настраиваем</strong></div><div class="card metric"><span>Очередь</span><strong>0</strong></div></section>
       <section class="task-columns"><section class="card agent-brief"><div class="heading"><h2>Что проверяет ${employee.name}</h2></div><ul class="agent-checks">${profile.checks.map(item => `<li>${escapeHtml(item)}</li>`).join("")}</ul></section><section class="card agent-brief"><h2>Текущая очередь</h2><strong>${escapeHtml(profile.queue)}</strong><p class="muted">Пока не подключена. Здесь появятся исключения после того, как вместе оцифруем правила проверки.</p></section></section>
+      ${profile.workflow ? `<section class="card agent-brief"><h2>Порядок работы</h2><ol class="agent-checks">${profile.workflow.map(item => `<li>${escapeHtml(item)}</li>`).join("")}</ol>${employee.name === "Док" ? '<p class="muted">Статусы акта сверки: проведена/подтверждена, не проведена, на рассмотрении. По счетам 60 и 62 Док отдельно показывает задолженность и её сторону.</p>' : employee.name === "ЗУП" ? '<p class="muted">Подготовка ведомости и платёжного документа в 1С не означает отправку денег в банк.</p>' : ""}</section>` : ""}
       <section class="card agent-brief"><div class="heading"><h2>Рабочие действия</h2>${taskButton(employee.name)}</div><div class="action-links">${profile.tools.map(label => `<span class="secondary disabled-button">${escapeHtml(label)} · скоро</span>`).join("")}</div><p class="muted">Сначала фиксируем твой регламент и результат, который должен видеть главный бухгалтер; затем подключаем 1С и внешние источники.</p></section>
       <section class="card agent-brief"><h2>Связь с командой</h2><strong>${escapeHtml(profile.handoff)}</strong><p class="muted">Здесь сотрудник будет давать понятный вывод, передавать исключение нужному коллеге и ждать ответ. На главной заместитель главбуха увидит всю цепочку.</p></section>`;
   }
@@ -437,7 +439,11 @@ function connectionsPage() {
   const label = state.status === "connected" ? "Подключено" : state.status === "error" ? "Ошибка подключения" : state.saved ? "Сохранено, ещё не проверено" : "Не подключено";
   const detail = state.status === "error" ? state.error : state.checkedAt ? `Последняя проверка: ${new Date(state.checkedAt).toLocaleString("ru-RU")}` : "";
   return `
-    <div class="breadcrumb">Настройки <span aria-hidden="true">/</span> Подключения</div>
+    <div class="breadcrumb">Настройки</div>
+    <nav class="subnav settings-tabs" aria-label="Разделы настроек">
+      <a href="#connections" ${location.hash === "#connections" ? 'aria-current="page"' : ""}>Подключение 1С</a>
+      <a href="#regulations" ${location.hash === "#regulations" ? 'aria-current="page"' : ""}>Регламенты и агенты</a>
+    </nav>
     <header class="hero compact-hero">
       <div><h1>Подключение 1С</h1><p>Один канал обмена для 1С:Фреш и локальной базы</p></div>
     </header>
@@ -473,6 +479,26 @@ function connectionsPage() {
         </ol>
         <p class="muted">Адрес, логин и статус сохраняются локально. Пароль хранится только в Связке ключей macOS — не в браузере, не в 1С и не в файлах проекта.</p>
       </aside>
+    </section>`;
+}
+
+function regulationsPage() {
+  const agents = [
+    {name: "Кэш", role: "Банк, касса и денежные средства", url: "https://docs.google.com/spreadsheets/d/1Un8bMSGxyCfg5rTccMi9nyMg1e1epC6x1GipC5xCoPY/edit", label: "Открыть регламент"},
+    {name: "Нейла", role: "Управленческий учёт", url: "docs/neila-startup-plan.md", label: "План запуска"},
+    {name: "Док", role: "Первичные документы и расчёты", url: "docs/doc-regulation.md", label: "Открыть регламент"},
+    {name: "ЗУП", role: "Зарплата, кадры и подотчёт", url: "docs/zup-regulation.md", label: "Открыть регламент"},
+    {name: "Тэкс", role: "Налоги и отчётность", url: "docs/teks-regulation.md", label: "Открыть регламент"},
+  ];
+  return `
+    <div class="breadcrumb">Настройки</div>
+    <nav class="subnav settings-tabs" aria-label="Разделы настроек">
+      <a href="#connections">Подключение 1С</a>
+      <a href="#regulations" aria-current="page">Регламенты и агенты</a>
+    </nav>
+    <header class="hero compact-hero"><div><h1>Регламенты и агенты</h1><p>Инструкции сотрудников и ссылки на их рабочие регламенты</p></div></header>
+    <section class="card regulation-links" aria-label="Регламенты сотрудников">
+      ${agents.map(agent => `<article class="regulation-link-row">${agentAvatar(agent.name, "regulation-avatar")}<div><h2>${escapeHtml(agent.name)}</h2><p>${escapeHtml(agent.role)}</p></div>${agent.url ? `<a class="button secondary" href="${agent.url}" target="_blank" rel="noopener">${agent.label}</a>` : '<span class="muted">Ссылка будет добавлена</span>'}</article>`).join("")}
     </section>`;
 }
 
@@ -532,7 +558,7 @@ async function runCashAudit(start, end) {
 }
 
 function render() {
-  const conversations = {home: "Зам", neila: "Кэш", marta: "Док", finance: "Нейла", lev: "Зуп", rita: "Тэкс", "team-chat": "Зам"};
+  const conversations = {home: "Зам", neila: "Кэш", marta: "Док", finance: "Нейла", lev: "ЗУП", rita: "Тэкс", "team-chat": "Зам"};
   const route = location.hash.slice(1) || "home";
   const selectedChat = conversations[route];
   document.querySelectorAll(".sidebar nav a").forEach(link => {
@@ -560,13 +586,14 @@ function render() {
     renderAccount();
     return;
   }
-  const page = ["team", "team-chat", "bank", "analytics", "connections", "approvals", "neila", "neila-bank", "neila-cash", "neila-control", "neila-tasks", "neila-archive", "neila-history", "marta", "marta-chat", "lev", "lev-chat", "rita", "rita-chat"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
+  const page = ["team", "team-chat", "bank", "analytics", "connections", "regulations", "approvals", "neila", "neila-bank", "neila-cash", "neila-control", "neila-tasks", "neila-archive", "neila-history", "marta", "marta-chat", "lev", "lev-chat", "rita", "rita-chat"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
   document.querySelectorAll("nav a").forEach(link => {
     const neilaActive = page.startsWith("neila-") && link.hash === "#neila";
     if (link.hash === `#${page}` || neilaActive) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
-  screen.innerHTML = page === "bank" || page === "neila-bank" ? bankPage("51") : page === "neila-cash" ? bankPage("50") : page === "analytics" || page === "neila-control" ? analyticsPage() : page === "approvals" ? approvalsPage() : page === "neila-tasks" ? neilaTasksPage() : page === "neila-archive" ? neilaArchivePage() : page === "neila-history" ? neilaHistoryPage() : page === "neila" ? neilaHub() : page === "connections" ? connectionsPage() : ["marta","lev","rita"].includes(page) ? agentWorkspaceChat(({marta:"Док",lev:"Зуп",rita:"Тэкс"})[page]) : nonBank(page);
+  document.querySelector(".settings-link")?.toggleAttribute("aria-current", ["connections", "regulations"].includes(page));
+  screen.innerHTML = page === "bank" || page === "neila-bank" ? bankPage("51") : page === "neila-cash" ? bankPage("50") : page === "analytics" || page === "neila-control" ? analyticsPage() : page === "approvals" ? approvalsPage() : page === "neila-tasks" ? neilaTasksPage() : page === "neila-archive" ? neilaArchivePage() : page === "neila-history" ? neilaHistoryPage() : page === "neila" ? neilaHub() : page === "connections" ? connectionsPage() : page === "regulations" ? regulationsPage() : ["marta","lev","rita"].includes(page) ? agentWorkspaceChat(({marta:"Док",lev:"ЗУП",rita:"Тэкс"})[page]) : nonBank(page);
   renderAccount();
 }
 
