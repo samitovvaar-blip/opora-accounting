@@ -488,6 +488,8 @@ function acceptCashReport(report) {
   if ((agentChats.Кэш || []).some(m => m.report?.id === report.id)) return;
   agentChats.Кэш = [...(agentChats.Кэш || []), {from:"agent", text:report.summary, report}];
   saveAgentChats();
+  const taskText = `Проверить счёт 51 за ${report.start} — ${report.end}`;
+  saveTasks(tasks.map(t => t.recipient === "Кэш" && t.status === "working" && t.text === taskText ? {...t,status:"partial",result:report.summary,reportId:report.id} : t));
 }
 
 async function restoreCashReport() {
