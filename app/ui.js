@@ -178,6 +178,20 @@ function badge(status) {
   return `<span class="badge ${status}">${Bank.status[status]}</span>`;
 }
 
+function enterAdminWorkspace() {
+  signedInUser = {name: "Администратор", email: ""};
+  authError = "";
+  renderAccount();
+  render();
+}
+
+function leaveAdminWorkspace() {
+  signedInUser = null;
+  authError = "";
+  renderAccount();
+  render();
+}
+
 function renderAuthGate() {
   const gate = document.querySelector("#auth-gate");
   if (!gate) return;
@@ -194,7 +208,7 @@ function renderAuthGate() {
     <button class="auth-enter" id="auth-sign-in" type="button">Войти</button>
     ${authError ? `<p class="auth-error" role="status">${escapeHtml(authError)}</p>` : ""}
   </section>`;
-  gate.querySelector("#auth-sign-in").addEventListener("click", () => window.NeilaAuth?.signIn());
+  gate.querySelector("#auth-sign-in").addEventListener("click", enterAdminWorkspace);
 }
 
 function renderAccount() {
@@ -1085,8 +1099,8 @@ function archiveTaskAfterReview(taskId) {
 document.querySelector(".sidebar").addEventListener("click", event => {
   const button = event.target.closest("button");
   if (!button) return;
-  if (button.id === "sign-in") window.NeilaAuth?.signIn();
-  if (button.id === "sign-out") window.NeilaAuth?.signOut();
+  if (button.id === "sign-in") enterAdminWorkspace();
+  if (button.id === "sign-out") leaveAdminWorkspace();
 });
 
 screen.addEventListener("change", event => {
@@ -1166,10 +1180,8 @@ window.addEventListener("hashchange", () => {
   render();
   screen.focus();
 });
-window.addEventListener("opora-auth", event => {
-  signedInUser = event.detail.user;
-  authError = event.detail.error || "";
-  renderAccount();
+document.addEventListener("click", event => {
+  if (event.target.closest("#messenger-account #sign-out")) leaveAdminWorkspace();
 });
 renderAccount();
 restoreLegacyTaskResults();
