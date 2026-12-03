@@ -381,3 +381,22 @@ body.messenger-subpage.messenger-mode > main { width:100%;height:100dvh;min-heig
 .profile-journal li { display:grid;gap:2px; }
 .profile-journal li small { color:#7a8492;font-size:10px; }
 .profile-journal .empty { color:#7a8492; }
+
+.integration-back { display:inline-block;margin-bottom:12px;color:#173453;font-size:12px;font-weight:700;text-decoration:none; }
+.edo-integration-page { display:grid;gap:12px;padding:12px 0 24px; }
+.edo-integration-page>header { display:flex;align-items:center;gap:12px;padding:18px;border:1px solid #E5E9F0;border-radius:17px;background:#fff; }
+.edo-integration-page>header .integration-service-icon { flex:0 0 44px;width:44px;height:44px;border-radius:14px;background:#173453;color:#fff; }
+.edo-integration-page>header h1 { margin:0 0 3px;color:#17283f;font-size:21px; }
+.edo-integration-page>header p,.edo-status-card>p,.edo-next-steps p,.edo-journal .empty-state { margin:0;color:#6d7889;font-size:12px;line-height:1.55; }
+.edo-connection-layout { display:grid;grid-template-columns:1fr 1fr;gap:12px; }
+.edo-status-card,.edo-next-steps,.edo-journal { padding:16px;border:1px solid #E5E9F0;border-radius:16px;background:#fff; }
+.edo-status-heading { display:flex;align-items:center;gap:9px;margin-bottom:12px; }
+.edo-status-heading .integration-state-dot { flex:0 0 9px;width:9px;height:9px;margin:0;background:#A0AAD4; }
+.edo-status-heading h2,.edo-next-steps h2,.edo-journal h2 { margin:0;color:#173453;font-size:14px; }
+.edo-status-heading p { margin:2px 0 0;color:#7a8492;font-size:11px; }
+.edo-status-card button { margin:12px 0 5px; }
+.edo-status-card small { display:block;color:#7a8492;font-size:10px; }
+.edo-next-steps ol { display:grid;gap:7px;margin:10px 0;padding-left:18px;color:#39485e;font-size:12px;line-height:1.45; }
+.edo-journal .heading { display:flex;align-items:center;justify-content:space-between; }
+.edo-journal .empty-state { margin-top:10px; }
+@media(max-width:700px) { .edo-connection-layout { grid-template-columns:1fr; } }

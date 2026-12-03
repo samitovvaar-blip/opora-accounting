@@ -477,9 +477,6 @@ function bankPage(account = "51") {
 }
 
 function settingsOverviewPage() {
-  const state = connectionState;
-  const connectionLabel = state.status === "connected" ? "Подключено" : state.status === "error" ? "Есть ошибка" : state.saved ? "Нужно проверить" : "Не подключено";
-  const connectionDetail = state.checkedAt ? `Проверено: ${new Date(state.checkedAt).toLocaleString("ru-RU")}` : "Проверьте доступ к базе 1С";
   const row = (href, icon, tone, title, detail, meta = "") => `<a class="settings-ios-row" href="${href}"><span class="settings-ios-icon ${tone}" aria-hidden="true">${icon}</span><span class="settings-ios-copy"><strong>${title}</strong><small>${detail}</small></span>${meta ? `<span class="settings-ios-meta">${meta}</span>` : ""}<span class="settings-ios-chevron" aria-hidden="true">›</span></a>`;
   return `
     <section class="settings-overview">
@@ -490,7 +487,6 @@ function settingsOverviewPage() {
       </section>
       <section class="settings-ios-group" aria-label="Подключения и команда">
         ${row("#projects", "▣", "orange", "Проекты клиентов", "Настроить состав команды и доступы")}
-        ${row("#connections", "↻", "green", "Проверить подключение к 1С", connectionDetail, connectionLabel)}
       </section>
     </section>`;
 }
@@ -506,6 +502,15 @@ function connectionsPage() {
     <section class="integration-service-group"><h2>Связь с командой</h2>${service("TG","Telegram","Чат с вами и уведомления","Нужен защищённый сервер для бота","#connections-telegram")}</section>
     <p class="integration-security-note">Подключения и секретные ключи настраиваются администратором. Токен Telegram нельзя вводить в эту опубликованную страницу.</p></section>`;
 }
+function edoConnectorPage(provider) {
+  const isSbis=provider==="СБИС";
+  const intro=isSbis ? "Обмен документами через сервис СБИС" : "Обмен документами через Контур.Диадок";
+  const steps=isSbis
+    ? ["Выбрать организацию и направление обмена", "Настроить защищённый серверный шлюз СБИС и хранение ключа доступа", "Проверить входящие и исходящие документы на тестовом периоде"]
+    : ["Выбрать организацию и ящик Диадока", "Настроить серверный шлюз и безопасное хранение сертификата или токена", "Проверить входящие и исходящие документы на тестовом периоде"];
+  return "<section class=\"edo-integration-page\"><a class=\"integration-back\" href=\"#connections\">← Все интеграции</a><header><span class=\"integration-service-icon\">"+(isSbis?"С":"Д")+"</span><div><h1>"+escapeHtml(provider)+"</h1><p>"+intro+"</p></div></header><div class=\"edo-connection-layout\"><article class=\"edo-status-card\"><div class=\"edo-status-heading\"><span class=\"integration-state-dot\"></span><div><h2>Подключение не настроено</h2><p>Обмен документами пока не запускается</p></div></div><p>После настройки защищённого серверного шлюза здесь появятся статус, организация и результат последней проверки.</p><button type=\"button\" class=\"secondary\" disabled>Проверить подключение</button><small>Проверка станет доступна после настройки шлюза.</small></article><article class=\"edo-next-steps\"><h2>Этапы подключения</h2><ol>"+steps.map(step=>"<li>"+escapeHtml(step)+"</li>").join("")+"</ol><p>Первый этап — только чтение документов. Создание и отправка появятся после отдельного согласования.</p></article></div><section class=\"edo-journal\"><div class=\"heading\"><h2>История обмена</h2><span>"+escapeHtml(provider)+"</span></div><p class=\"empty-state\">Событий пока нет. После подключения здесь появятся проверки, документы и ошибки обмена.</p></section></section>";
+}
+
 function oneCConnectionPage() {
   const state = connectionState;
   const label = state.status === "connected" ? "Подключено" : state.status === "error" ? "Ошибка подключения" : state.saved ? "Сохранено, ещё не проверено" : "Не подключено";
@@ -712,7 +717,7 @@ function render() {
   });
   document.querySelector(".settings-link")?.toggleAttribute("aria-current", ["settings", "connections", "connections-1c", "connections-sbis", "connections-diadoc", "connections-telegram", "regulations", "projects"].includes(page));
   document.body.classList.toggle("settings-mode", ["settings", "connections", "connections-1c", "connections-sbis", "connections-diadoc", "connections-telegram", "regulations", "projects"].includes(page));
-  screen.innerHTML = page === "settings" ? settingsOverviewPage() : page === "bank" || page === "neila-bank" ? bankPage("51") : page === "neila-cash" ? bankPage("50") : page === "analytics" || page === "neila-control" ? analyticsPage() : page === "approvals" ? approvalsPage() : page === "neila-tasks" ? neilaTasksPage() : page === "neila-archive" ? neilaArchivePage() : page === "neila-history" ? neilaHistoryPage() : page === "neila" ? neilaHub() : page === "connections" ? connectionsPage() : page === "connections-1c" ? oneCConnectionPage() : page === "connections-sbis" ? "<section class=\"integration-hub\"><h1>СБИС</h1><p>Подключение появится после настройки защищённого серверного обмена.</p><a href=\"#connections\">← Ко всем интеграциям</a></section>" : page === "connections-diadoc" ? "<section class=\"integration-hub\"><h1>Диадок</h1><p>Подключение появится после настройки защищённого серверного обмена.</p><a href=\"#connections\">← Ко всем интеграциям</a></section>" : page === "connections-telegram" ? "<section class=\"integration-hub\"><h1>Telegram</h1><p>Для личного чата с агентами нужен Telegram-бот и серверный обработчик. Секрет бота не хранится в браузере.</p><a href=\"https://t.me/BotFather\" target=\"_blank\" rel=\"noopener\">Открыть BotFather ↗</a><p><a href=\"#connections\">← Ко всем интеграциям</a></p></section>" : page === "regulations" ? regulationsPage() : page === "projects" ? projectsPage() : ["marta","lev","rita"].includes(page) ? agentWorkspaceChat(({marta:"Док",lev:"ЗУП",rita:"Тэкс"})[page]) : nonBank(page);
+  screen.innerHTML = page === "settings" ? settingsOverviewPage() : page === "bank" || page === "neila-bank" ? bankPage("51") : page === "neila-cash" ? bankPage("50") : page === "analytics" || page === "neila-control" ? analyticsPage() : page === "approvals" ? approvalsPage() : page === "neila-tasks" ? neilaTasksPage() : page === "neila-archive" ? neilaArchivePage() : page === "neila-history" ? neilaHistoryPage() : page === "neila" ? neilaHub() : page === "connections" ? connectionsPage() : page === "connections-1c" ? oneCConnectionPage() : page === "connections-sbis" ? edoConnectorPage("СБИС") : page === "connections-diadoc" ? edoConnectorPage("Диадок") : page === "connections-telegram" ? "<section class=\"integration-hub\"><h1>Telegram</h1><p>Для личного чата с агентами нужен Telegram-бот и серверный обработчик. Секрет бота не хранится в браузере.</p><a href=\"https://t.me/BotFather\" target=\"_blank\" rel=\"noopener\">Открыть BotFather ↗</a><p><a href=\"#connections\">← Ко всем интеграциям</a></p></section>" : page === "regulations" ? regulationsPage() : page === "projects" ? projectsPage() : ["marta","lev","rita"].includes(page) ? agentWorkspaceChat(({marta:"Док",lev:"ЗУП",rita:"Тэкс"})[page]) : nonBank(page);
   renderAccount();
 }
 
