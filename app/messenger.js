@@ -37,7 +37,7 @@
       document.body.append(menu);
     }
     const clientMode = workspaceMode() === "client";
-    menu.innerHTML = `<div class="messenger-menu-head"><strong>${clientMode ? "Кабинет клиента" : "Меню"}</strong><button type="button" class="icon-button menu-close" data-close-menu aria-label="Закрыть меню">×</button></div>${clientMode ? `<p class="menu-preview-note">Тестовый просмотр проекта</p><button type="button" class="secondary menu-return-admin" data-view-mode="admin">Вернуться в админ</button>` : `<nav class="messenger-menu-links" aria-label="Настройки приложения"><a href="#settings"><span class="menu-link-icon" aria-hidden="true">⚙</span><span><strong>Настройки</strong><small>Рабочее место</small></span></a><a href="#regulations"><span class="menu-link-icon" aria-hidden="true">▤</span><span><strong>Регламенты и агенты</strong><small>Правила команды</small></span></a><a href="#projects"><span class="menu-link-icon" aria-hidden="true">▣</span><span><strong>Проекты</strong><small>Кабинеты клиентов</small></span></a><a href="#connections"><span class="menu-link-icon" aria-hidden="true">↻</span><span><strong>Проверить подключение 1С</strong><small>Статус и параметры</small></span></a></nav>`}<div id="messenger-account" class="account"></div>`;
+    menu.innerHTML = `<div class="messenger-menu-head"><strong>${clientMode ? "Кабинет клиента" : "Меню"}</strong><button type="button" class="icon-button menu-close" data-close-menu aria-label="Закрыть меню">×</button></div>${clientMode ? `<p class="menu-preview-note">Тестовый просмотр проекта</p><button type="button" class="secondary menu-return-admin" data-view-mode="admin">Вернуться в админ</button>` : `<nav class="messenger-menu-links" aria-label="Настройки приложения"><a href="#settings"><span class="menu-link-icon" aria-hidden="true">⚙</span><span><strong>Настройки</strong><small>Рабочее место</small></span></a><a href="#regulations"><span class="menu-link-icon" aria-hidden="true">▤</span><span><strong>Регламенты и агенты</strong><small>Правила команды</small></span></a><a href="#projects"><span class="menu-link-icon" aria-hidden="true">▣</span><span><strong>Проекты</strong><small>Кабинеты клиентов</small></span></a><a href="#connections"><span class="menu-link-icon" aria-hidden="true">↻</span><span><strong>Интеграции</strong><small>1С · ЭДО · Telegram</small></span></a></nav>`}<div id="messenger-account" class="account"></div>`;
     return menu;
   };
 
@@ -66,12 +66,12 @@
     list.setAttribute("aria-label", "Список чатов");
     const groupsHTML = groups.map(group => `<section class="chat-group" data-chat-folder="${escape(group.title)}"><h2 class="chat-group-title">${escape(group.title)}</h2>${group.rows.map(row => {
       const source = navItems.find(a => a.dataset.agent === (row.avatar || row.name));
-      const avatar = row.name === "Команда" ? `<span class="common-chat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 5.5h12.5a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3H12l-4.5 3v-3H5a3 3 0 0 1-3-3v-5a3 3 0 0 1 3-3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="8" cy="11" r="1" fill="currentColor"/><circle cx="12" cy="11" r="1" fill="currentColor"/><circle cx="16" cy="11" r="1" fill="currentColor"/></svg></span>` : source?.querySelector(".agent-avatar")?.outerHTML || `<span class="agent-avatar list-avatar"><span>${escape(row.label.slice(0,1))}</span></span>`;
+      const avatar = row.name === "Команда" ? `<span class="common-chat-icon" aria-hidden="true"><span class="mark spiral"><i></i><i></i><i></i></span></span>` : source?.querySelector(".agent-avatar")?.outerHTML || `<span class="agent-avatar list-avatar"><span>${escape(row.label.slice(0,1))}</span></span>`;
       const enabled = clientMode ? allowedAgents.includes(row.name) : ["Команда","Зам"].includes(row.name) || project.agents.includes(row.name);
       const status = row.name === "Команда" ? "Общий чат и важные события" : row.name !== "Зам" && !enabled ? "Не включён в проект" : source?.querySelector(".nav-status")?.textContent || (row.name === "Зам" ? "Обзор команды" : "Почти готово");
       return `<a class="chat-list-row ${selected === row.name ? "selected" : ""} ${enabled ? "" : "not-in-project"}" data-chat-name="${escape(row.name)}" data-chat-kind="${row.kind}" href="${row.href}">${avatar}<span class="chat-list-copy"><strong>${escape(row.label)}</strong><small>${escape(row.role)}</small><span class="chat-preview">${escape(status)}</span></span><span class="chat-list-meta"><i class="status-dot ${row.name === "Зам" || enabled && /готов|работает/i.test(status) ? "ready" : "building"}" title="${escape(status)}"></i></span></a>`;
     }).join("")}</section>`).join("");
-    list.innerHTML = `<header class="chat-list-head"><a class="brand" href="#home"><span class="mark spiral" aria-hidden="true"><i></i><i></i><i></i></span><span>ИИ<small>Бухгалтерия</small></span></a><div class="chat-head-actions"><div class="workspace-toggle" role="group" aria-label="Режим кабинета"><button type="button" data-view-mode="admin" aria-pressed="${!clientMode}">Админ</button><button type="button" data-view-mode="client" aria-pressed="${clientMode}">Клиент</button></div><button type="button" class="icon-button" data-menu-open aria-label="Открыть меню"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div></header><label class="chat-search"><span>⌕</span><input id="chat-search" type="search" placeholder="Поиск по чатам" aria-label="Поиск по чатам"></label><nav class="chat-folder-tabs" aria-label="Папки чатов" role="tablist">${groups.map((group,index) => `<button type="button" class="chat-folder-tab" role="tab" aria-selected="${index === 0}" data-chat-folder-select="${escape(group.title)}">${escape(group.title)}</button>`).join("")}</nav><div class="chat-list-scroll">${groupsHTML}</div>`;
+    list.innerHTML = `<header class="chat-list-head"><a class="brand" href="#home"><span class="mark spiral" aria-hidden="true"><i></i><i></i><i></i></span><span>ИИ<small>Бухгалтерия</small></span></a><div class="chat-head-actions"><div class="workspace-toggle" role="group" aria-label="Режим кабинета"><button type="button" data-view-mode="admin" aria-pressed="${!clientMode}">Админ</button><button type="button" data-view-mode="client" aria-pressed="${clientMode}">Клиент</button></div><button type="button" class="icon-button" data-menu-open aria-label="Открыть меню"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div></header><nav class="chat-folder-tabs" aria-label="Папки чатов" role="tablist">${groups.map((group,index) => `<button type="button" class="chat-folder-tab" role="tab" aria-selected="${index === 0}" data-chat-folder-select="${escape(group.title)}">${escape(group.title)}</button>`).join("")}</nav><div class="chat-list-scroll">${groupsHTML}</div>`;
     shell.prepend(list);
     applyChatFilters();
   }
@@ -134,7 +134,7 @@
     if (!screen) return;
     const selected = routeAgent();
     const route = location.hash.slice(1) || "home";
-    const serviceTitles = {settings:"Настройки",connections:"Подключение 1С",regulations:"Регламенты и агенты",projects:"Проекты"};
+    const serviceTitles = {settings:"Настройки",connections:"Интеграции","connections-1c":"Подключение 1С","connections-sbis":"СБИС","connections-diadoc":"Диадок","connections-telegram":"Telegram",regulations:"Регламенты и агенты",projects:"Проекты"};
     const isServicePage = Boolean(serviceTitles[route]);
     const shell = screen.querySelector(".messenger");
     document.body.classList.toggle("messenger-subpage", isServicePage);
@@ -152,7 +152,7 @@
       const heading = panel?.querySelector(".chat-topbar, .ledger-heading");
       if (heading) {
         heading.classList.add("chat-topbar");
-        if (!heading.querySelector("[data-menu-open]")) heading.insertAdjacentHTML("afterbegin", `<button type="button" class="icon-button chat-back" data-chat-back aria-label="К списку чатов">‹</button><button type="button" class="icon-button chat-menu-mobile" data-menu-open aria-label="Меню">☰</button>`);
+        if (!heading.querySelector("[data-menu-open]")) heading.insertAdjacentHTML("afterbegin", `<button type="button" class="icon-button chat-back" data-chat-back aria-label="К списку чатов">‹</button><button type="button" class="icon-button chat-menu-mobile" data-menu-open aria-label="Меню"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>`);
         if (!heading.querySelector(".chat-top-actions")) heading.insertAdjacentHTML("beforeend", `<div class="chat-top-actions"><button type="button" class="icon-button" data-menu-open aria-label="Настройки и интеграции">⋯</button></div>`);
       }
       if (panel && workspaceMode() !== "client" && !panel.querySelector(".chat-resources")) panel.querySelector(".chat-topbar")?.insertAdjacentHTML("afterend", `<div class="chat-resources"><span>Материалы</span><a href="https://drive.google.com/drive/folders/1HDdG-Ax6AYJNzDAdyT_BXkQ4y9Fupqa0?dmr=1&ec=wgc-drive-%5Bmodule%5D-goto" target="_blank" rel="noopener">Google Диск</a><a href="#regulations">Регламент</a><a href="#connections">1С · подключение</a></div>`);
@@ -171,6 +171,7 @@
           input.classList.add("composer-input");
         }
         if (!composer.querySelector('[name="attachment"]')) composer.insertAdjacentHTML("afterbegin", `<label class="attach-button" title="Прикрепить документ">＋<input type="file" name="attachment" hidden></label>`);
+        if (!composer.querySelector("[data-voice-dictation]")) composer.insertAdjacentHTML("afterbegin", `<button type="button" class="voice-button" data-voice-dictation aria-label="Надиктовать поручение" title="Голосовой ввод">🎙</button>`);
         const send = composer.querySelector("button[type=submit],button:not([type])");
         if (send) { send.classList.add("send-button"); send.setAttribute("aria-label","Отправить сообщение"); send.textContent = "➤"; }
       }
@@ -187,6 +188,27 @@
   }
 
   document.addEventListener("click", event => {
+    const profile = event.target.closest(".chat-topbar .profile");
+    if (profile) {
+      const title = profile.querySelector("h1,h2,strong")?.textContent?.trim() || routeAgent() || "Сотрудник";
+      const role = profile.querySelector("p,small")?.textContent?.trim() || "ИИ-сотрудник ОПОРЫ";
+      let dialog=document.querySelector("#agent-profile-dialog");
+      if(!dialog){dialog=document.createElement("dialog");dialog.id="agent-profile-dialog";dialog.className="agent-profile-dialog";document.body.append(dialog);}
+      dialog.innerHTML="<button class=\"icon-button profile-close\" type=\"button\" aria-label=\"Закрыть\">×</button><div class=\"profile-avatar\"></div><h2>"+escape(title)+"</h2><p>"+escape(role)+"</p><div class=\"profile-actions\"><a href=\"#regulations\">Регламент и навыки</a><a href=\"#connections\">Интеграции</a></div>";
+      const avatar=profile.querySelector(".agent-avatar")?.cloneNode(true); if(avatar) dialog.querySelector(".profile-avatar").append(avatar);
+      dialog.showModal();return;
+    }
+    if(event.target.closest(".profile-close")){document.querySelector("#agent-profile-dialog")?.close();return;}
+    const voiceButton=event.target.closest("[data-voice-dictation]");
+    if(voiceButton){
+      const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+      if(!Speech){voiceButton.title="Голосовой ввод не поддерживается этим браузером";return;}
+      if(voiceButton.dataset.listening==="true"){voiceButton.dataset.listening="false";voiceButton.classList.remove("recording");window.__oporaSpeech?.stop();return;}
+      const recognition=new Speech();recognition.lang="ru-RU";recognition.interimResults=true;recognition.continuous=true;window.__oporaSpeech=recognition;
+      recognition.onresult=e=>{let transcript="";for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)transcript+=e.results[i][0].transcript+" ";const input=voiceButton.closest("form")?.querySelector('[name="message"]');if(input&&transcript){input.value=(input.value+" "+transcript).trim();input.dispatchEvent(new Event("input",{bubbles:true}));}};
+      recognition.onerror=()=>{voiceButton.dataset.listening="false";voiceButton.classList.remove("recording");};recognition.onend=()=>{voiceButton.dataset.listening="false";voiceButton.classList.remove("recording");};
+      recognition.start();voiceButton.dataset.listening="true";voiceButton.classList.add("recording");return;
+    }
     if (event.target.closest("[data-menu-open]")) { const menu = createMenu(); if (!menu.open) menu.showModal(); }
     if (event.target.closest("[data-close-menu]")) document.querySelector("#messenger-menu")?.close();
     if (event.target.closest("[data-close-menu]")) document.querySelector("#messenger-menu")?.close();
@@ -205,8 +227,9 @@
       localStorage.setItem(workspaceModeKey, mode);
       document.querySelector("#messenger-menu")?.close();
       if (mode === "client") {
-        const client = selectedClient() || (() => { try { return (JSON.parse(localStorage.getItem(clientProjectsKey)||"[]")).find(item=>item.id==="demo-project"); } catch { return null; } })();
-        if (!client || !client.agents?.length) { localStorage.setItem(workspaceModeKey,"admin"); return; }
+        let projects=[]; try { projects=JSON.parse(localStorage.getItem(clientProjectsKey)||"[]"); } catch {}
+        let client=projects.find(item=>item.id==="demo-project");
+        if (!client) { client={id:"demo-project",name:"Тестовый проект «Вектор»",email:"client-demo@example.ru",agents:["Кэш","Нейла","Док","ЗУП","Тэкс"],integrations:[]}; projects.unshift(client); localStorage.setItem(clientProjectsKey,JSON.stringify(projects)); }
         localStorage.setItem(selectedClientKey, client.id);
         const route = agentRoutes[client.agents[0]] || "home";
         currentChatFolder = client.agents[0] === "Нейла" ? "Команда" : "Бухгалтерия";
