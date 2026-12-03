@@ -133,8 +133,12 @@
     const screen = document.querySelector("#screen");
     if (!screen) return;
     const selected = routeAgent();
+    const route = location.hash.slice(1) || "home";
+    const serviceTitles = {settings:"Настройки",connections:"Подключение 1С",regulations:"Регламенты и агенты",projects:"Проекты"};
+    const isServicePage = Boolean(serviceTitles[route]);
     const shell = screen.querySelector(".messenger");
-    document.body.classList.toggle("messenger-mode", Boolean(shell));
+    document.body.classList.toggle("messenger-subpage", isServicePage);
+    document.body.classList.toggle("messenger-mode", Boolean(shell) || isServicePage);
     if (shell) {
       shell.classList.toggle("director-chat", selected === "Зам");
       shell.classList.toggle("agent-chat", Boolean(selected && !["Зам","Команда"].includes(selected)));
@@ -174,15 +178,11 @@
       const accountTarget = menu.querySelector("#messenger-account");
       const accountSource = document.querySelector("#account");
       if (accountTarget && accountSource && accountTarget.innerHTML !== accountSource.innerHTML) accountTarget.innerHTML = accountSource.innerHTML;
-    } else {
-      document.body.classList.remove("messenger-mode");
-      const route = location.hash.slice(1) || "home";
-      const titles = {settings:"Настройки",connections:"Подключение 1С",regulations:"Регламенты и агенты",projects:"Проекты"};
-      const isServicePage = Boolean(titles[route]);
-      document.body.classList.toggle("messenger-subpage", isServicePage);
-      if (isServicePage && !screen.querySelector(".messenger-subpage-frame")) {
-        screen.innerHTML = `<section class="messenger-subpage-frame"><header class="messenger-subpage-top"><button type="button" class="icon-button" data-app-back aria-label="Назад">←</button><span>${titles[route]}</span></header><div class="messenger-subpage-content">${screen.innerHTML}</div></section>`;
-      }
+    } else if (isServicePage && !screen.querySelector(".messenger-utility-panel")) {
+      const content = screen.innerHTML;
+      screen.innerHTML = `<section class="messenger utility-page"><section class="messenger-utility-panel"><header class="messenger-subpage-top"><button type="button" class="icon-button" data-app-back aria-label="Назад">←</button><span>${serviceTitles[route]}</span></header><div class="messenger-subpage-content">${content}</div></section></section>`;
+      const utilityShell = screen.querySelector(".messenger.utility-page");
+      makeChatList(utilityShell, "");
     }
   }
 
