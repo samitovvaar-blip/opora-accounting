@@ -475,8 +475,8 @@ function settingsOverviewPage() {
         ${row("#regulations", "▤", "purple", "Регламенты и агенты", "Правила работы и сотрудники")}
       </section>
       <section class="settings-ios-group" aria-label="Подключения и команда">
+        ${row("#projects", "▣", "orange", "Проекты клиентов", "Настроить состав команды и доступы")}
         ${row("#connections", "↻", "green", "Проверить подключение к 1С", connectionDetail, connectionLabel)}
-        ${row("#connections", "＋", "orange", "Подключить нового агента", "Выбрать сотрудников для этого проекта")}
       </section>
     </section>`;
 }
@@ -564,7 +564,7 @@ function readClientProjects() {
 function projectsPage() {
   const projects = readClientProjects();
   const project = projects.find(item => item.id === clientPreviewProjectId);
-  const tabs = `<nav class="subnav settings-tabs" aria-label="Разделы настроек"><a href="#connections">Подключение 1С</a><a href="#regulations">Регламенты и агенты</a><a href="#projects" aria-current="page">Проекты</a></nav>`;
+  const tabs = "";
   if (project) {
     return `
       <div class="breadcrumb">Настройки / Проекты / Вид клиента</div>${tabs}
@@ -589,7 +589,7 @@ function projectsPage() {
         <div class="project-summary"><span>Агенты: ${item.agents.length ? escapeHtml(item.agents.join(", ")) : "не выбраны"}</span><span>Интеграции: ${item.integrations.length ? escapeHtml(item.integrations.join(", ")) : "не выбраны"}</span></div>
         ${expandedClientProjectId === item.id ? `<div class="project-editor"><section><h3>Агенты проекта</h3>${employees.filter(e=>e.name!=="Зам").map(e=>`<label class="project-option"><input type="checkbox" data-client-agent="${escapeHtml(item.id)}" value="${escapeHtml(e.name)}" ${item.agents.includes(e.name)?"checked":""}><span>${agentAvatar(e.name,"setup-avatar")}<span><strong>${escapeHtml(e.name)}</strong><small>${escapeHtml(e.role)}</small></span></span></label>`).join("")}</section><section><h3>Интеграции</h3>${["1С","Google Диск","ЭДО","Банк","ФНС"].map(integration=>`<label class="project-integration"><input type="checkbox" data-client-integration="${escapeHtml(item.id)}" value="${integration}" ${item.integrations.includes(integration)?"checked":""}><span>${integration}</span><small>${integration==="1С"?"Подключение настраивает администратор":"Доступ включается отдельно для проекта"}</small></label>`).join("")}</section></div><p class="project-prototype-note">Настройки пока сохраняются в этом браузере. Приглашение по почте и реальные интеграции ещё не включены.</p>` : ""}
       </article>`).join("")}</section>
-    <section class="project-test-view"><div><h2>Проверить клиентский экран</h2><p class="muted">Тестовый проект уже добавлен. Нажмите «Вид клиента», чтобы увидеть доступные разделы.</p></div><button class="secondary" data-project-view="demo-project">Открыть тестовый вид клиента</button></section>`;
+    `;
 }
 
 function auditReportHTML(report) {
@@ -902,8 +902,17 @@ async function toggleVoiceRecording() {
 screen.addEventListener("click", event => {
   const button = event.target.closest("button");
   if (!button) return;
-  if (button.dataset.projectView) { clientPreviewProjectId = button.dataset.projectView; render(); return; }
-  if (button.id === "project-view-back") { clientPreviewProjectId = null; render(); return; }
+  if (button.dataset.projectView) {
+    const project = readClientProjects().find(item => item.id === button.dataset.projectView);
+    const routes = {"Кэш":"neila","Нейла":"finance","Док":"marta","ЗУП":"lev","Тэкс":"rita"};
+    const firstAgent = project?.agents?.find(name => routes[name]);
+    if (!project || !firstAgent) { feedback = "Сначала подключите проекту хотя бы одного агента."; render(); return; }
+    localStorage.setItem("opora-accounting:selected-client:v1", project.id);
+    localStorage.setItem("opora-accounting:workspace-mode:v1", "client");
+    location.hash = routes[firstAgent];
+    return;
+  }
+  if (button.id === "project-view-back") { clientPreviewProjectId = null; location.hash = "projects"; return; }
   if (button.dataset.projectSettings) { expandedClientProjectId = expandedClientProjectId === button.dataset.projectSettings ? null : button.dataset.projectSettings; render(); return; }
   if (button.id === "upload") screen.querySelector("#file").click();
   if (button.id === "demo") importStatement(async () => {

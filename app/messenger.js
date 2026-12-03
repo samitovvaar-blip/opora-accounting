@@ -2,6 +2,12 @@
   "use strict";
 
   const projectKey = "opora-accounting:project-agents:v1";
+  const clientProjectsKey = "opora-accounting:client-projects:v1";
+  const workspaceModeKey = "opora-accounting:workspace-mode:v1";
+  const selectedClientKey = "opora-accounting:selected-client:v1";
+  const workspaceMode = () => localStorage.getItem(workspaceModeKey) === "client" ? "client" : "admin";
+  const selectedClient = () => { try { const list=JSON.parse(localStorage.getItem(clientProjectsKey)||"[]"); return list.find(item=>item.id===localStorage.getItem(selectedClientKey)) || null; } catch { return null; } };
+  const agentRoutes = {"Кэш":"neila","Нейла":"finance","Док":"marta","ЗУП":"lev","Тэкс":"rita"};
   const agents = [
     ["Кэш", "Банк, касса и деньги", "#neila"],
     ["Нейла", "Управленческий учёт", "#finance"],
@@ -23,13 +29,15 @@
   };
   const createMenu = () => {
     let menu = document.querySelector("#messenger-menu");
-    if (menu) return menu;
-    menu = document.createElement("dialog");
-    menu.id = "messenger-menu";
-    menu.className = "messenger-menu";
-    menu.setAttribute("aria-label", "Меню приложения");
-    menu.innerHTML = `<div class="messenger-menu-head"><strong>Меню</strong><button type="button" class="icon-button menu-close" data-close-menu aria-label="Закрыть меню">×</button></div><nav class="messenger-menu-links" aria-label="Настройки приложения"><a href="#settings"><span class="menu-link-icon" aria-hidden="true">⚙</span><span><strong>Настройки</strong><small>Проект и интеграции</small></span></a><a href="#regulations"><span class="menu-link-icon" aria-hidden="true">▤</span><span><strong>Регламенты и агенты</strong><small>Правила работы команды</small></span></a></nav><div id="messenger-account" class="account"></div>`;
-    document.body.append(menu);
+    if (!menu) {
+      menu = document.createElement("dialog");
+      menu.id = "messenger-menu";
+      menu.className = "messenger-menu";
+      menu.setAttribute("aria-label", "Меню приложения");
+      document.body.append(menu);
+    }
+    const clientMode = workspaceMode() === "client";
+    menu.innerHTML = `<div class="messenger-menu-head"><strong>${clientMode ? "Кабинет клиента" : "Меню"}</strong><button type="button" class="icon-button menu-close" data-close-menu aria-label="Закрыть меню">×</button></div>${clientMode ? `<p class="menu-preview-note">Тестовый просмотр проекта</p><button type="button" class="secondary menu-return-admin" data-view-mode="admin">Вернуться в админ</button>` : `<nav class="messenger-menu-links" aria-label="Настройки приложения"><a href="#settings"><span class="menu-link-icon" aria-hidden="true">⚙</span><span><strong>Настройки</strong><small>Рабочее место</small></span></a><a href="#regulations"><span class="menu-link-icon" aria-hidden="true">▤</span><span><strong>Регламенты и агенты</strong><small>Правила команды</small></span></a><a href="#projects"><span class="menu-link-icon" aria-hidden="true">▣</span><span><strong>Проекты</strong><small>Кабинеты клиентов</small></span></a><a href="#connections"><span class="menu-link-icon" aria-hidden="true">↻</span><span><strong>Проверить подключение 1С</strong><small>Статус и параметры</small></span></a></nav>`}<div id="messenger-account" class="account"></div>`;
     return menu;
   };
 
@@ -37,26 +45,33 @@
     if (shell.querySelector(".chat-list")) return;
     const project = readSetup();
     const navItems = [...document.querySelectorAll(".sidebar nav a[data-agent]")];
-    const groups = [
+    const clientMode = workspaceMode() === "client";
+    const client = clientMode ? selectedClient() : null;
+    const allowedAgents = clientMode ? (client?.agents || []) : null;
+    currentChatFolder = clientMode ? (selected === "Нейла" ? "Команда" : "Бухгалтерия") : "Команда";
+    const groups = clientMode ? [
+      {title:"Команда", rows: allowedAgents.includes("Нейла") ? [{name:"Нейла",label:"Нейла",role:"Управленческий учёт",href:"#finance",kind:"primary"}] : []},
+      {title:"Бухгалтерия", rows: agents.filter(([name]) => name !== "Нейла" && allowedAgents.includes(name)).map(([name, role, href]) => ({name,label:name,role,href,kind:"accounting"}))}
+    ] : [
       {title:"Команда", rows:[
-        {name:"Команда", label:"Общий чат", role:"Общий чат команды", href:"#team-chat", kind:"common", avatar:"Зам"},
-        {name:"Зам", label:"Зам", role:"Заместитель главного бухгалтера", href:"#home", kind:"primary"},
+        {name:"Команда", label:"Общий чат", role:"Общий чат", href:"#team-chat", kind:"common", avatar:"Зам"},
+        {name:"Зам", label:"Зам", role:"Руководитель бухгалтерии", href:"#home", kind:"primary"},
         {name:"Нейла", label:"Нейла", role:"Управленческий учёт", href:"#finance", kind:"primary"},
       ]},
       {title:"Бухгалтерия", rows:agents.filter(([name]) => name !== "Нейла").map(([name, role, href]) => ({name, label:name, role, href, kind:"accounting"}))}
     ];
-    const connection = document.querySelector("#screen .connection-strip strong")?.textContent || "Проверить подключение 1С";
+
     const list = document.createElement("aside");
     list.className = "chat-list card";
     list.setAttribute("aria-label", "Список чатов");
     const groupsHTML = groups.map(group => `<section class="chat-group" data-chat-folder="${escape(group.title)}"><h2 class="chat-group-title">${escape(group.title)}</h2>${group.rows.map(row => {
       const source = navItems.find(a => a.dataset.agent === (row.avatar || row.name));
       const avatar = row.name === "Команда" ? `<span class="common-chat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 5.5h12.5a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3H12l-4.5 3v-3H5a3 3 0 0 1-3-3v-5a3 3 0 0 1 3-3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="8" cy="11" r="1" fill="currentColor"/><circle cx="12" cy="11" r="1" fill="currentColor"/><circle cx="16" cy="11" r="1" fill="currentColor"/></svg></span>` : source?.querySelector(".agent-avatar")?.outerHTML || `<span class="agent-avatar list-avatar"><span>${escape(row.label.slice(0,1))}</span></span>`;
-      const enabled = ["Команда","Зам"].includes(row.name) || project.agents.includes(row.name);
+      const enabled = clientMode ? allowedAgents.includes(row.name) : ["Команда","Зам"].includes(row.name) || project.agents.includes(row.name);
       const status = row.name === "Команда" ? "Общий чат и важные события" : row.name !== "Зам" && !enabled ? "Не включён в проект" : source?.querySelector(".nav-status")?.textContent || (row.name === "Зам" ? "Обзор команды" : "Почти готово");
       return `<a class="chat-list-row ${selected === row.name ? "selected" : ""} ${enabled ? "" : "not-in-project"}" data-chat-name="${escape(row.name)}" data-chat-kind="${row.kind}" href="${row.href}">${avatar}<span class="chat-list-copy"><strong>${escape(row.label)}</strong><small>${escape(row.role)}</small><span class="chat-preview">${escape(status)}</span></span><span class="chat-list-meta"><i class="status-dot ${row.name === "Зам" || enabled && /готов|работает/i.test(status) ? "ready" : "building"}" title="${escape(status)}"></i></span></a>`;
     }).join("")}</section>`).join("");
-    list.innerHTML = `<header class="chat-list-head"><a class="brand" href="#home"><span class="mark spiral" aria-hidden="true"><i></i><i></i><i></i></span><span>ИИ<small>Бухгалтерия</small></span></a><button type="button" class="icon-button" data-menu-open aria-label="Открыть меню"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></header><label class="chat-search"><span>⌕</span><input id="chat-search" type="search" placeholder="Поиск по чатам" aria-label="Поиск по чатам"></label><nav class="chat-folder-tabs" aria-label="Папки чатов" role="tablist">${groups.map((group,index) => `<button type="button" class="chat-folder-tab" role="tab" aria-selected="${index === 0}" data-chat-folder-select="${escape(group.title)}">${escape(group.title)}</button>`).join("")}</nav><div class="chat-list-scroll">${groupsHTML}</div><footer class="chat-list-footer"><span>Подключения проекта</span><a href="#connections"><i class="status-dot ${/подключена/i.test(connection) ? "ready" : "building"}"></i>${escape(connection)}</a><a href="#connections">Настроить агенты и интеграции →</a></footer>`;
+    list.innerHTML = `<header class="chat-list-head"><a class="brand" href="#home"><span class="mark spiral" aria-hidden="true"><i></i><i></i><i></i></span><span>ИИ<small>Бухгалтерия</small></span></a><div class="chat-head-actions"><div class="workspace-toggle" role="group" aria-label="Режим кабинета"><button type="button" data-view-mode="admin" aria-pressed="${!clientMode}">Админ</button><button type="button" data-view-mode="client" aria-pressed="${clientMode}">Клиент</button></div><button type="button" class="icon-button" data-menu-open aria-label="Открыть меню"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div></header><label class="chat-search"><span>⌕</span><input id="chat-search" type="search" placeholder="Поиск по чатам" aria-label="Поиск по чатам"></label><nav class="chat-folder-tabs" aria-label="Папки чатов" role="tablist">${groups.map((group,index) => `<button type="button" class="chat-folder-tab" role="tab" aria-selected="${index === 0}" data-chat-folder-select="${escape(group.title)}">${escape(group.title)}</button>`).join("")}</nav><div class="chat-list-scroll">${groupsHTML}</div>`;
     shell.prepend(list);
     applyChatFilters();
   }
@@ -136,8 +151,8 @@
         if (!heading.querySelector("[data-menu-open]")) heading.insertAdjacentHTML("afterbegin", `<button type="button" class="icon-button chat-back" data-chat-back aria-label="К списку чатов">‹</button><button type="button" class="icon-button chat-menu-mobile" data-menu-open aria-label="Меню">☰</button>`);
         if (!heading.querySelector(".chat-top-actions")) heading.insertAdjacentHTML("beforeend", `<div class="chat-top-actions"><button type="button" class="icon-button" data-menu-open aria-label="Настройки и интеграции">⋯</button></div>`);
       }
-      if (panel && !panel.querySelector(".chat-resources")) panel.querySelector(".chat-topbar")?.insertAdjacentHTML("afterend", `<div class="chat-resources"><span>Материалы</span><a href="https://drive.google.com/drive/folders/1HDdG-Ax6AYJNzDAdyT_BXkQ4y9Fupqa0?dmr=1&ec=wgc-drive-%5Bmodule%5D-goto" target="_blank" rel="noopener">Google Диск</a><a href="#regulations">Регламент</a><a href="#connections">1С · подключение</a></div>`);
-      if (panel && selected && selected !== "Зам" && !panel.querySelector(".agent-access-strip")) {
+      if (panel && workspaceMode() !== "client" && !panel.querySelector(".chat-resources")) panel.querySelector(".chat-topbar")?.insertAdjacentHTML("afterend", `<div class="chat-resources"><span>Материалы</span><a href="https://drive.google.com/drive/folders/1HDdG-Ax6AYJNzDAdyT_BXkQ4y9Fupqa0?dmr=1&ec=wgc-drive-%5Bmodule%5D-goto" target="_blank" rel="noopener">Google Диск</a><a href="#regulations">Регламент</a><a href="#connections">1С · подключение</a></div>`);
+      if (panel && workspaceMode() !== "client" && selected && selected !== "Зам" && !panel.querySelector(".agent-access-strip")) {
         const setup = readSetup();
         const inProject = setup.agents.includes(selected);
         const hasOneCAccess = setup.oneCAgents.includes(selected);
@@ -161,7 +176,13 @@
       if (accountTarget && accountSource && accountTarget.innerHTML !== accountSource.innerHTML) accountTarget.innerHTML = accountSource.innerHTML;
     } else {
       document.body.classList.remove("messenger-mode");
-      if (location.hash === "#connections" || location.hash === "#regulations") injectProjectSetup(screen);
+      const route = location.hash.slice(1) || "home";
+      const titles = {settings:"Настройки",connections:"Подключение 1С",regulations:"Регламенты и агенты",projects:"Проекты"};
+      const isServicePage = Boolean(titles[route]);
+      document.body.classList.toggle("messenger-subpage", isServicePage);
+      if (isServicePage && !screen.querySelector(".messenger-subpage-frame")) {
+        screen.innerHTML = `<section class="messenger-subpage-frame"><header class="messenger-subpage-top"><button type="button" class="icon-button" data-app-back aria-label="Назад">←</button><span>${titles[route]}</span></header><div class="messenger-subpage-content">${screen.innerHTML}</div></section>`;
+      }
     }
   }
 
@@ -169,7 +190,32 @@
     if (event.target.closest("[data-menu-open]")) { const menu = createMenu(); if (!menu.open) menu.showModal(); }
     if (event.target.closest("[data-close-menu]")) document.querySelector("#messenger-menu")?.close();
     if (event.target.closest("[data-close-menu]")) document.querySelector("#messenger-menu")?.close();
-    if (event.target.closest("[data-chat-back]")) location.hash = "home";
+    if (event.target.closest("[data-app-back]")) {
+      const route = location.hash.slice(1);
+      location.hash = route === "settings" ? "home" : "settings";
+      return;
+    }
+    if (event.target.closest("[data-chat-back]")) {
+      if (workspaceMode() === "client") { localStorage.setItem(workspaceModeKey,"admin"); location.hash = "projects"; }
+      else location.hash = "home";
+    }
+    const viewModeButton = event.target.closest("[data-view-mode]");
+    if (viewModeButton) {
+      const mode = viewModeButton.dataset.viewMode;
+      localStorage.setItem(workspaceModeKey, mode);
+      document.querySelector("#messenger-menu")?.close();
+      if (mode === "client") {
+        const client = selectedClient() || (() => { try { return (JSON.parse(localStorage.getItem(clientProjectsKey)||"[]")).find(item=>item.id==="demo-project"); } catch { return null; } })();
+        if (!client || !client.agents?.length) { localStorage.setItem(workspaceModeKey,"admin"); return; }
+        localStorage.setItem(selectedClientKey, client.id);
+        const route = agentRoutes[client.agents[0]] || "home";
+        currentChatFolder = client.agents[0] === "Нейла" ? "Команда" : "Бухгалтерия";
+        if (location.hash === `#${route}`) window.dispatchEvent(new Event("hashchange"));
+        else location.hash = route;
+      } else if (location.hash === "#home") window.dispatchEvent(new Event("hashchange"));
+      else location.hash = "home";
+      return;
+    }
     const folder = event.target.closest("[data-chat-folder-select]");
     if (folder) { currentChatFolder = folder.dataset.chatFolderSelect; applyChatFilters(); }
     const filter = event.target.closest("[data-chat-filter]");
