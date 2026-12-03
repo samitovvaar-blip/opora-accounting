@@ -19,6 +19,8 @@ let feedback = "";
 let connectionFeedback = "";
 let signedInUser = null;
 let authError = "";
+let authMessage = "";
+let authEmail = "";
 let connectionState = {saved: false, status: "not_checked"};
 let tasks = [];
 let taskRecipient = "";
@@ -178,37 +180,21 @@ function badge(status) {
   return `<span class="badge ${status}">${Bank.status[status]}</span>`;
 }
 
-function enterAdminWorkspace() {
-  signedInUser = {name: "Администратор", email: ""};
-  authError = "";
-  renderAccount();
-  render();
-}
-
-function leaveAdminWorkspace() {
-  signedInUser = null;
-  authError = "";
-  renderAccount();
-  render();
-}
-
 function renderAuthGate() {
   const gate = document.querySelector("#auth-gate");
   if (!gate) return;
-  if (signedInUser) {
-    gate.hidden = true;
-    gate.innerHTML = "";
-    return;
-  }
+  if (signedInUser) { gate.hidden = true; gate.innerHTML = ""; return; }
   gate.hidden = false;
   const order = ["Зам", "Кэш", "Док", "ЗУП", "Тэкс", "Нейла"];
-  gate.innerHTML = `<section class="auth-card">
-    <div class="auth-agents" aria-label="ИИ-агенты">${order.map((name, index) => agentAvatar(name, `auth-agent auth-agent-${index + 1}`)).join("")}</div>
-    <h1>Бухгалтерия AI</h1>
-    <button class="auth-enter" id="auth-sign-in" type="button">Войти</button>
-    ${authError ? `<p class="auth-error" role="status">${escapeHtml(authError)}</p>` : ""}
-  </section>`;
-  gate.querySelector("#auth-sign-in").addEventListener("click", enterAdminWorkspace);
+  gate.innerHTML = [
+    '<section class="auth-card">',
+    '<div class="auth-agents" aria-label="ИИ-агенты">' + order.map((name,index)=>agentAvatar(name,"auth-agent auth-agent-"+(index+1))).join("") + '</div>',
+    '<h1>Бухгалтерия AI</h1>',
+    '<form id="auth-email-form" novalidate><label for="auth-email">Электронная почта</label><input id="auth-email" name="email" type="email" autocomplete="email" placeholder="name@example.ru" value="' + escapeHtml(authEmail) + '" required><button class="auth-enter" id="auth-sign-in" type="submit">Войти без пароля</button></form>',
+    authMessage ? '<p class="auth-message" role="status">' + escapeHtml(authMessage) + '</p>' : '',
+    authError ? '<p class="auth-error" role="alert">' + escapeHtml(authError) + '</p>' : '',
+    '</section>'
+  ].join("");
 }
 
 function renderAccount() {
@@ -1112,11 +1098,23 @@ function archiveTaskAfterReview(taskId) {
   location.hash = "neila-archive";
 }
 
+window.addEventListener("opora-auth", event => {
+  signedInUser = event.detail?.user || null;
+  window.oporaRole = signedInUser?.role || "";
+  authError = event.detail?.error || "";
+  authMessage = event.detail?.message || "";
+  renderAccount();
+  render();
+});
+document.addEventListener("submit", event => {
+  if (event.target.id !== "auth-email-form") return;
+  event.preventDefault();
+  authEmail = event.target.elements.email.value.trim();
+  authError = ""; authMessage = "Отправляем письмо…"; renderAuthGate();
+  window.NeilaAuth?.email(authEmail);
+});
 document.querySelector(".sidebar").addEventListener("click", event => {
-  const button = event.target.closest("button");
-  if (!button) return;
-  if (button.id === "sign-in") enterAdminWorkspace();
-  if (button.id === "sign-out") leaveAdminWorkspace();
+  if (event.target.closest("#sign-out")) window.NeilaAuth?.signOut();
 });
 
 screen.addEventListener("change", event => {
