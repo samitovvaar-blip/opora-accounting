@@ -496,6 +496,17 @@ function settingsOverviewPage() {
 }
 
 function connectionsPage() {
+  const state=connectionState;
+  const oneCLabel=state.status==="connected"?"Подключено":state.status==="error"?"Есть ошибка":state.saved?"Нужно проверить":"Не подключено";
+  const oneCDetail=state.checkedAt?new Date(state.checkedAt).toLocaleString("ru-RU"):"Проверка соединения с базой";
+  const service=(icon,title,detail,status,href)=>`<a class="integration-service" href="${href}"><span class="integration-service-icon">${icon}</span><span><strong>${title}</strong><small>${detail}</small></span><span class="integration-service-status">${status}</span><b>›</b></a>`;
+  return `<section class="integration-hub"><header class="integration-hub-heading"><h1>Интеграции</h1><p>Подключайте только те источники, которые нужны вашему проекту.</p></header>
+    <section class="integration-service-group"><h2>Учётная система</h2>${service("1С","1С:Предприятие","База, остатки и документы",oneCLabel+" · "+oneCDetail,"#connections-1c")}</section>
+    <section class="integration-service-group"><h2>Электронный документооборот</h2>${service("С","СБИС","Входящие и исходящие документы","Подключение не настроено","#connections-sbis")}${service("Д","Диадок","Входящие и исходящие документы","Подключение не настроено","#connections-diadoc")}</section>
+    <section class="integration-service-group"><h2>Связь с командой</h2>${service("TG","Telegram","Чат с вами и уведомления","Нужен защищённый сервер для бота","#connections-telegram")}</section>
+    <p class="integration-security-note">Подключения и секретные ключи настраиваются администратором. Токен Telegram нельзя вводить в эту опубликованную страницу.</p></section>`;
+}
+function oneCConnectionPage() {
   const state = connectionState;
   const label = state.status === "connected" ? "Подключено" : state.status === "error" ? "Ошибка подключения" : state.saved ? "Сохранено, ещё не проверено" : "Не подключено";
   const detail = state.status === "error" ? state.error : state.checkedAt ? `Последняя проверка: ${new Date(state.checkedAt).toLocaleString("ru-RU")}` : "";
@@ -693,15 +704,15 @@ function render() {
     renderAccount();
     return;
   }
-  const page = ["team", "team-chat", "bank", "analytics", "settings", "connections", "regulations", "projects", "approvals", "neila", "neila-bank", "neila-cash", "neila-control", "neila-tasks", "neila-archive", "neila-history", "finance", "finance-chat", "marta", "marta-chat", "lev", "lev-chat", "rita", "rita-chat"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
+  const page = ["team", "team-chat", "bank", "analytics", "settings", "connections", "connections-1c", "connections-sbis", "connections-diadoc", "connections-telegram", "regulations", "projects", "approvals", "neila", "neila-bank", "neila-cash", "neila-control", "neila-tasks", "neila-archive", "neila-history", "finance", "finance-chat", "marta", "marta-chat", "lev", "lev-chat", "rita", "rita-chat"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
   document.querySelectorAll("nav a").forEach(link => {
     const neilaActive = page.startsWith("neila-") && link.hash === "#neila";
     if (link.hash === `#${page}` || neilaActive) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
-  document.querySelector(".settings-link")?.toggleAttribute("aria-current", ["settings", "connections", "regulations", "projects"].includes(page));
-  document.body.classList.toggle("settings-mode", ["settings", "connections", "regulations", "projects"].includes(page));
-  screen.innerHTML = page === "settings" ? settingsOverviewPage() : page === "bank" || page === "neila-bank" ? bankPage("51") : page === "neila-cash" ? bankPage("50") : page === "analytics" || page === "neila-control" ? analyticsPage() : page === "approvals" ? approvalsPage() : page === "neila-tasks" ? neilaTasksPage() : page === "neila-archive" ? neilaArchivePage() : page === "neila-history" ? neilaHistoryPage() : page === "neila" ? neilaHub() : page === "connections" ? connectionsPage() : page === "regulations" ? regulationsPage() : page === "projects" ? projectsPage() : ["marta","lev","rita"].includes(page) ? agentWorkspaceChat(({marta:"Док",lev:"ЗУП",rita:"Тэкс"})[page]) : nonBank(page);
+  document.querySelector(".settings-link")?.toggleAttribute("aria-current", ["settings", "connections", "connections-1c", "connections-sbis", "connections-diadoc", "connections-telegram", "regulations", "projects"].includes(page));
+  document.body.classList.toggle("settings-mode", ["settings", "connections", "connections-1c", "connections-sbis", "connections-diadoc", "connections-telegram", "regulations", "projects"].includes(page));
+  screen.innerHTML = page === "settings" ? settingsOverviewPage() : page === "bank" || page === "neila-bank" ? bankPage("51") : page === "neila-cash" ? bankPage("50") : page === "analytics" || page === "neila-control" ? analyticsPage() : page === "approvals" ? approvalsPage() : page === "neila-tasks" ? neilaTasksPage() : page === "neila-archive" ? neilaArchivePage() : page === "neila-history" ? neilaHistoryPage() : page === "neila" ? neilaHub() : page === "connections" ? connectionsPage() : page === "connections-1c" ? oneCConnectionPage() : page === "connections-sbis" ? "<section class=\"integration-hub\"><h1>СБИС</h1><p>Подключение появится после настройки защищённого серверного обмена.</p><a href=\"#connections\">← Ко всем интеграциям</a></section>" : page === "connections-diadoc" ? "<section class=\"integration-hub\"><h1>Диадок</h1><p>Подключение появится после настройки защищённого серверного обмена.</p><a href=\"#connections\">← Ко всем интеграциям</a></section>" : page === "connections-telegram" ? "<section class=\"integration-hub\"><h1>Telegram</h1><p>Для личного чата с агентами нужен Telegram-бот и серверный обработчик. Секрет бота не хранится в браузере.</p><a href=\"https://t.me/BotFather\" target=\"_blank\" rel=\"noopener\">Открыть BotFather ↗</a><p><a href=\"#connections\">← Ко всем интеграциям</a></p></section>" : page === "regulations" ? regulationsPage() : page === "projects" ? projectsPage() : ["marta","lev","rita"].includes(page) ? agentWorkspaceChat(({marta:"Док",lev:"ЗУП",rita:"Тэкс"})[page]) : nonBank(page);
   renderAccount();
 }
 
