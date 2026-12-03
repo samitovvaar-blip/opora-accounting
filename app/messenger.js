@@ -192,9 +192,14 @@
     if (profile) {
       const title = profile.querySelector("h1,h2,strong")?.textContent?.trim() || routeAgent() || "Сотрудник";
       const role = profile.querySelector("p,small")?.textContent?.trim() || "ИИ-сотрудник ОПОРЫ";
+      const routines={"Зам":["Проверить общую очередь и статусы команды","Собрать итоги и нерешённые вопросы недели"],"Кэш":["Проверить загрузку банка и движение по 50/51/55/57","Сверить помесячные обороты и разобрать отклонения"],"Нейла":["Обновить управленческие показатели и ДДС","Сопоставить план и факт за неделю"],"Док":["Проверить новые первичные документы и ЭДО","Проверить незакрытые расчёты и акты сверки"],"ЗУП":["Проверить кадровые события и входящие данные","Сверить подготовку зарплаты и подотчётных документов"],"Тэкс":["Проверить ближайшие налоговые сроки","Сверить начисления, оплаты и статусы отчётности"]};
+      const pair=routines[title]||["Задачи уточняются в регламенте агента","Недельные задачи уточняются в регламенте агента"];
+      let journal=[];try{journal=JSON.parse(localStorage.getItem("opora-accounting:activity:v1")||"[]");}catch{}
+      journal=journal.filter(item=>title==="Зам" ? /команд|зам|сотрудник/i.test(item.text||"") : (item.text||"").toLocaleLowerCase("ru-RU").includes(title.toLocaleLowerCase("ru-RU"))).slice(0,6);
       let dialog=document.querySelector("#agent-profile-dialog");
       if(!dialog){dialog=document.createElement("dialog");dialog.id="agent-profile-dialog";dialog.className="agent-profile-dialog";document.body.append(dialog);}
-      dialog.innerHTML="<button class=\"icon-button profile-close\" type=\"button\" aria-label=\"Закрыть\">×</button><div class=\"profile-avatar\"></div><h2>"+escape(title)+"</h2><p>"+escape(role)+"</p><div class=\"profile-actions\"><a href=\"#regulations\">Регламент и навыки</a><a href=\"#connections\">Интеграции</a></div>";
+      const items=journal.length?journal.map(item=>"<li><span>"+escape(item.text||"Действие")+"</span><small>"+escape(item.at?new Date(item.at).toLocaleString("ru-RU"):"")+"</small></li>").join(""):"<li class=\"empty\">Записей пока нет</li>";
+      dialog.innerHTML="<button class=\"icon-button profile-close\" type=\"button\" aria-label=\"Закрыть\">×</button><div class=\"profile-avatar\"></div><h2>"+escape(title)+"</h2><p>"+escape(role)+"</p><div class=\"profile-routines\"><section><h3>Ежедневные задачи</h3><ul><li>"+escape(pair[0])+"</li></ul></section><section><h3>Еженедельные задачи</h3><ul><li>"+escape(pair[1])+"</li></ul></section><section class=\"profile-journal\"><h3>Журнал операций</h3><ul>"+items+"</ul></section></div><div class=\"profile-actions\"><a href=\"#regulations\">Регламент и навыки</a><a href=\"#connections\">Интеграции</a></div>";
       const avatar=profile.querySelector(".agent-avatar")?.cloneNode(true); if(avatar) dialog.querySelector(".profile-avatar").append(avatar);
       dialog.showModal();return;
     }
