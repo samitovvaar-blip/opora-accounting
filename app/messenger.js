@@ -5,7 +5,7 @@
   const clientProjectsKey = "opora-accounting:client-projects:v1";
   const workspaceModeKey = "opora-accounting:workspace-mode:v1";
   const selectedClientKey = "opora-accounting:selected-client:v1";
-  const workspaceMode = () => localStorage.getItem(workspaceModeKey) === "client" ? "client" : "admin";
+  const workspaceMode = () => window.oporaRole !== "admin" || localStorage.getItem(workspaceModeKey) === "client" ? "client" : "admin";
   const selectedClient = () => { try { const list=JSON.parse(localStorage.getItem(clientProjectsKey)||"[]"); return list.find(item=>item.id===localStorage.getItem(selectedClientKey)) || null; } catch { return null; } };
   const agentRoutes = {"Кэш":"neila","Нейла":"finance","Док":"marta","ЗУП":"lev","Тэкс":"rita"};
   const agents = [
@@ -37,7 +37,24 @@
       document.body.append(menu);
     }
     const clientMode = workspaceMode() === "client";
-    menu.innerHTML = `<div class="messenger-menu-head"><strong>${clientMode ? "Кабинет клиента" : "Меню"}</strong><button type="button" class="icon-button menu-close" data-close-menu aria-label="Закрыть меню">×</button></div>${clientMode ? `<p class="menu-preview-note">Тестовый просмотр проекта</p><button type="button" class="secondary menu-return-admin" data-view-mode="admin">Вернуться в админ</button>` : `<nav class="messenger-menu-links" aria-label="Настройки приложения"><a href="#settings"><span class="menu-link-icon" aria-hidden="true">⚙</span><span><strong>Настройки</strong><small>Рабочее место</small></span></a><a href="#regulations"><span class="menu-link-icon" aria-hidden="true">▤</span><span><strong>Регламенты и агенты</strong><small>Правила команды</small></span></a><a href="#projects"><span class="menu-link-icon" aria-hidden="true">▣</span><span><strong>Проекты</strong><small>Кабинеты клиентов</small></span></a><a href="#connections"><span class="menu-link-icon" aria-hidden="true">↻</span><span><strong>Интеграции</strong><small>1С · ЭДО · Telegram</small></span></a></nav>`}<div id="messenger-account" class="account"></div>`;
+    const icon = {
+      account: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1M5.6 18.4l2.1-2.1m8.6-8.6 2.1-2.1"/></svg>',
+      rules: '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h8M8 18h5"/></svg>',
+      projects: '<svg viewBox="0 0 24 24"><rect x="5" y="5" width="15" height="15" rx="1"/><path d="M16 2H2v14"/></svg>',
+      integrations: '<svg viewBox="0 0 24 24"><path d="M18.5 7A8 8 0 1 0 20 15M18.5 7V2m0 5h-5"/></svg>'
+    };
+    const row=(href,symbol,tone,title,detail)=>'<a class="settings-ios-row" href="'+href+'"><span class="settings-ios-icon '+tone+'" aria-hidden="true">'+icon[symbol]+'</span><span class="settings-ios-copy"><strong>'+title+'</strong><small>'+detail+'</small></span><span class="settings-ios-chevron" aria-hidden="true">›</span></a>';
+    menu.innerHTML = '<div class="messenger-menu-head"><strong>Меню</strong><button type="button" class="icon-button menu-close" data-close-menu aria-label="Закрыть меню">×</button></div>'
+      + (clientMode ? '<nav class="messenger-menu-links" aria-label="Настройки приложения"><section class="settings-ios-group">'+row("#settings","account","blue","Настройки","Рабочий аккаунт")+'</section></nav>'+(window.oporaRole==="admin"?'<button type="button" class="secondary menu-return-admin" data-view-mode="admin">Вернуться в админ</button>':'')
+      : '<nav class="messenger-menu-links" aria-label="Настройки приложения"><section class="settings-ios-group">'
+        +row("#settings","account","blue","Настройки","Рабочий аккаунт")
+        +row("#regulations","rules","blue","Регламенты и агенты","Правила команды")
+        +'</section><section class="settings-ios-group">'
+        +row("#projects","projects","orange","Проекты","Кабинеты клиентов")
+        +row("#connections","integrations","blue","Интеграции","1С · ЭДО · Telegram")+'</section></nav>')
+      +'<div id="messenger-account" class="account"></div>';
+    const source=document.querySelector("#account");
+    if(source) menu.querySelector("#messenger-account").innerHTML=source.innerHTML;
     return menu;
   };
 
@@ -227,7 +244,7 @@
       else location.hash = "home";
     }
     const viewModeButton = event.target.closest("[data-view-mode]");
-    if (viewModeButton) {
+    if (viewModeButton && window.oporaRole === "admin") {
       const mode = viewModeButton.dataset.viewMode;
       localStorage.setItem(workspaceModeKey, mode);
       document.querySelector("#messenger-menu")?.close();
