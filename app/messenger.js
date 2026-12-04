@@ -5,7 +5,7 @@
   const clientProjectsKey = "opora-accounting:client-projects:v1";
   const workspaceModeKey = "opora-accounting:workspace-mode:v1";
   const selectedClientKey = "opora-accounting:selected-client:v1";
-  const workspaceMode = () => localStorage.getItem(workspaceModeKey) === "client" ? "client" : "admin";
+  const workspaceMode = () => window.oporaRole !== "admin" || localStorage.getItem(workspaceModeKey) === "client" ? "client" : "admin";
   const selectedClient = () => { try { const list=JSON.parse(localStorage.getItem(clientProjectsKey)||"[]"); return list.find(item=>item.id===localStorage.getItem(selectedClientKey)) || null; } catch { return null; } };
   const agentRoutes = {"Кэш":"neila","Нейла":"finance","Док":"marta","ЗУП":"lev","Тэкс":"rita"};
   const agents = [
@@ -37,7 +37,26 @@
       document.body.append(menu);
     }
     const clientMode = workspaceMode() === "client";
-    menu.innerHTML = `<div class="messenger-menu-head"><strong>${clientMode ? "Кабинет клиента" : "Меню"}</strong><button type="button" class="icon-button menu-close" data-close-menu aria-label="Закрыть меню">×</button></div>${clientMode ? `<p class="menu-preview-note">Тестовый просмотр проекта</p><button type="button" class="secondary menu-return-admin" data-view-mode="admin">Вернуться в админ</button>` : `<nav class="messenger-menu-links" aria-label="Настройки приложения"><a href="#settings"><span class="menu-link-icon" aria-hidden="true">⚙</span><span><strong>Настройки</strong><small>Рабочее место</small></span></a><a href="#regulations"><span class="menu-link-icon" aria-hidden="true">▤</span><span><strong>Регламенты и агенты</strong><small>Правила команды</small></span></a><a href="#projects"><span class="menu-link-icon" aria-hidden="true">▣</span><span><strong>Проекты</strong><small>Кабинеты клиентов</small></span></a><a href="#connections"><span class="menu-link-icon" aria-hidden="true">↻</span><span><strong>Интеграции</strong><small>1С · ЭДО · Telegram</small></span></a></nav>`}<div id="messenger-account" class="account"></div>`;
+    const icon = {
+      account: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1M5.6 18.4l2.1-2.1m8.6-8.6 2.1-2.1"/></svg>',
+      rules: '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h8M8 18h5"/></svg>',
+      support: '<svg viewBox="0 0 24 24"><path d="M4 4h16v12H9l-5 4Z"/><path d="M8 9h8M8 12h5"/></svg>',
+      projects: '<svg viewBox="0 0 24 24"><rect x="5" y="5" width="15" height="15" rx="1"/><path d="M16 2H2v14"/></svg>',
+      integrations: '<svg viewBox="0 0 24 24"><path d="M18.5 7A8 8 0 1 0 20 15M18.5 7V2m0 5h-5"/></svg>'
+    };
+    const row=(href,symbol,tone,title,detail)=>'<a class="settings-ios-row" href="'+href+'"><span class="settings-ios-icon '+tone+'" aria-hidden="true">'+icon[symbol]+'</span><span class="settings-ios-copy"><strong>'+title+'</strong><small>'+detail+'</small></span><span class="settings-ios-chevron" aria-hidden="true">›</span></a>';
+    menu.innerHTML = '<div class="messenger-menu-head"><strong>Меню</strong><button type="button" class="icon-button menu-close" data-close-menu aria-label="Закрыть меню">×</button></div>'
+      + (clientMode ? '<nav class="messenger-menu-links" aria-label="Настройки приложения"><section class="settings-ios-group">'+row("#settings","account","blue","Настройки","Рабочий аккаунт")+'</section></nav>'+(window.oporaRole==="admin"?'<button type="button" class="secondary menu-return-admin" data-view-mode="admin">Вернуться в админ</button>':'')
+      : '<nav class="messenger-menu-links" aria-label="Настройки приложения"><section class="settings-ios-group">'
+        +row("#settings","account","blue","Настройки","Рабочий аккаунт")
+        +row("#regulations","rules","blue","Регламенты и агенты","Правила команды")
+        +'</section><section class="settings-ios-group">'
+        +row("#projects","projects","orange","Проекты","Кабинеты клиентов")
+        +row("#connections","integrations","blue","Интеграции","1С · ЭДО · Telegram")+'</section></nav>')
+      +'<nav class="messenger-menu-links support-menu-link" aria-label="Поддержка"><section class="settings-ios-group">'+row("#support","support","blue","Поддержка","Вопросы и предложения")+'</section></nav>'
+      +'<div id="messenger-account" class="account"></div>';
+    const source=document.querySelector("#account");
+    if(source) menu.querySelector("#messenger-account").innerHTML=source.innerHTML;
     return menu;
   };
 
@@ -135,7 +154,11 @@
     const selected = routeAgent();
     const route = location.hash.slice(1) || "home";
     const serviceTitles = {settings:"Настройки",connections:"Интеграции","connections-1c":"Подключение 1С","connections-sbis":"СБИС","connections-diadoc":"Диадок","connections-telegram":"Telegram",regulations:"Регламенты и агенты",projects:"Проекты"};
+    const isDetailPage = route.startsWith("profile-") || route === "support";
+    if (route.startsWith("profile-")) serviceTitles[route]="Профиль";
+    if (route==="support") serviceTitles[route]="Поддержка";
     const isServicePage = Boolean(serviceTitles[route]);
+    document.body.classList.toggle("workspace-detail-page",isDetailPage);
     const shell = screen.querySelector(".messenger");
     document.body.classList.toggle("messenger-subpage", isServicePage);
     document.body.classList.toggle("messenger-mode", Boolean(shell) || isServicePage);
@@ -152,11 +175,12 @@
       const heading = panel?.querySelector(".chat-topbar, .ledger-heading");
       if (heading) {
         heading.classList.add("chat-topbar");
+        if(selected==="Команда"){const groupAvatar=heading.querySelector(".agent-avatar");if(groupAvatar)groupAvatar.outerHTML='<span class="common-chat-icon" aria-label="ОПОРА"><span class="mark spiral"><i></i><i></i><i></i></span></span>';}
         if (!heading.querySelector("[data-menu-open]")) heading.insertAdjacentHTML("afterbegin", `<button type="button" class="icon-button chat-back" data-chat-back aria-label="К списку чатов">‹</button><button type="button" class="icon-button chat-menu-mobile" data-menu-open aria-label="Меню"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>`);
         if (!heading.querySelector(".chat-top-actions")) heading.insertAdjacentHTML("beforeend", `<div class="chat-top-actions"><button type="button" class="icon-button" data-menu-open aria-label="Настройки и интеграции">⋯</button></div>`);
       }
       if (panel && workspaceMode() !== "client" && !panel.querySelector(".chat-resources")) panel.querySelector(".chat-topbar")?.insertAdjacentHTML("afterend", `<div class="chat-resources"><span>Материалы</span><a href="https://drive.google.com/drive/folders/1HDdG-Ax6AYJNzDAdyT_BXkQ4y9Fupqa0?dmr=1&ec=wgc-drive-%5Bmodule%5D-goto" target="_blank" rel="noopener">Google Диск</a><a href="#regulations">Регламент</a><a href="#connections">1С · подключение</a></div>`);
-      if (panel && workspaceMode() !== "client" && selected && selected !== "Зам" && !panel.querySelector(".agent-access-strip")) {
+      if (panel && workspaceMode() !== "client" && selected && !["Зам","Команда"].includes(selected) && !panel.querySelector(".agent-access-strip")) {
         const setup = readSetup();
         const inProject = setup.agents.includes(selected);
         const hasOneCAccess = setup.oneCAgents.includes(selected);
@@ -183,27 +207,13 @@
       const content = screen.innerHTML;
       screen.innerHTML = `<section class="messenger utility-page"><section class="messenger-utility-panel"><header class="messenger-subpage-top"><button type="button" class="icon-button" data-app-back aria-label="Назад">←</button><span>${serviceTitles[route]}</span></header><div class="messenger-subpage-content">${content}</div></section></section>`;
       const utilityShell = screen.querySelector(".messenger.utility-page");
-      makeChatList(utilityShell, "");
+      if (!isDetailPage) makeChatList(utilityShell, "");
     }
   }
 
   document.addEventListener("click", event => {
     const profile = event.target.closest(".chat-topbar .profile");
-    if (profile) {
-      const title = profile.querySelector("h1,h2,strong")?.textContent?.trim() || routeAgent() || "Сотрудник";
-      const role = profile.querySelector("p,small")?.textContent?.trim() || "ИИ-сотрудник ОПОРЫ";
-      const routines={"Зам":["Проверить общую очередь и статусы команды","Собрать итоги и нерешённые вопросы недели"],"Кэш":["Проверить загрузку банка и движение по 50/51/55/57","Сверить помесячные обороты и разобрать отклонения"],"Нейла":["Обновить управленческие показатели и ДДС","Сопоставить план и факт за неделю"],"Док":["Проверить новые первичные документы и ЭДО","Проверить незакрытые расчёты и акты сверки"],"ЗУП":["Проверить кадровые события и входящие данные","Сверить подготовку зарплаты и подотчётных документов"],"Тэкс":["Проверить ближайшие налоговые сроки","Сверить начисления, оплаты и статусы отчётности"]};
-      const pair=routines[title]||["Задачи уточняются в регламенте агента","Недельные задачи уточняются в регламенте агента"];
-      let journal=[];try{journal=JSON.parse(localStorage.getItem("opora-accounting:activity:v1")||"[]");}catch{}
-      journal=journal.filter(item=>title==="Зам" ? /команд|зам|сотрудник/i.test(item.text||"") : (item.text||"").toLocaleLowerCase("ru-RU").includes(title.toLocaleLowerCase("ru-RU"))).slice(0,6);
-      let dialog=document.querySelector("#agent-profile-dialog");
-      if(!dialog){dialog=document.createElement("dialog");dialog.id="agent-profile-dialog";dialog.className="agent-profile-dialog";document.body.append(dialog);}
-      const items=journal.length?journal.map(item=>"<li><span>"+escape(item.text||"Действие")+"</span><small>"+escape(item.at?new Date(item.at).toLocaleString("ru-RU"):"")+"</small></li>").join(""):"<li class=\"empty\">Записей пока нет</li>";
-      dialog.innerHTML="<button class=\"icon-button profile-close\" type=\"button\" aria-label=\"Закрыть\">×</button><div class=\"profile-avatar\"></div><h2>"+escape(title)+"</h2><p>"+escape(role)+"</p><div class=\"profile-routines\"><section><h3>Ежедневные задачи</h3><ul><li>"+escape(pair[0])+"</li></ul></section><section><h3>Еженедельные задачи</h3><ul><li>"+escape(pair[1])+"</li></ul></section><section class=\"profile-journal\"><h3>Журнал операций</h3><ul>"+items+"</ul></section></div><div class=\"profile-actions\"><a href=\"#regulations\">Регламент и навыки</a><a href=\"#connections\">Интеграции</a></div>";
-      const avatar=profile.querySelector(".agent-avatar")?.cloneNode(true); if(avatar) dialog.querySelector(".profile-avatar").append(avatar);
-      dialog.showModal();return;
-    }
-    if(event.target.closest(".profile-close")){document.querySelector("#agent-profile-dialog")?.close();return;}
+    if (profile) { location.hash="profile-"+(location.hash.slice(1)||"home"); return; }
     const voiceButton=event.target.closest("[data-voice-dictation]");
     if(voiceButton){
       const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -219,7 +229,7 @@
     if (event.target.closest("[data-close-menu]")) document.querySelector("#messenger-menu")?.close();
     if (event.target.closest("[data-app-back]")) {
       const route = location.hash.slice(1);
-      location.hash = route === "settings" ? "home" : "settings";
+      location.hash = window.OporaWorkspacePages?.backRoute(route) || (route === "settings" ? "home" : "settings");
       return;
     }
     if (event.target.closest("[data-chat-back]")) {
@@ -227,7 +237,7 @@
       else location.hash = "home";
     }
     const viewModeButton = event.target.closest("[data-view-mode]");
-    if (viewModeButton) {
+    if (viewModeButton && window.oporaRole === "admin") {
       const mode = viewModeButton.dataset.viewMode;
       localStorage.setItem(workspaceModeKey, mode);
       document.querySelector("#messenger-menu")?.close();

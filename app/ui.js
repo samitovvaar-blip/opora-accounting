@@ -19,6 +19,9 @@ let feedback = "";
 let connectionFeedback = "";
 let signedInUser = null;
 let authError = "";
+let authMessage = "";
+let authEmail = "";
+let authSending = false;
 let connectionState = {saved: false, status: "not_checked"};
 let tasks = [];
 let taskRecipient = "";
@@ -178,37 +181,21 @@ function badge(status) {
   return `<span class="badge ${status}">${Bank.status[status]}</span>`;
 }
 
-function enterAdminWorkspace() {
-  signedInUser = {name: "Администратор", email: ""};
-  authError = "";
-  renderAccount();
-  render();
-}
-
-function leaveAdminWorkspace() {
-  signedInUser = null;
-  authError = "";
-  renderAccount();
-  render();
-}
-
 function renderAuthGate() {
   const gate = document.querySelector("#auth-gate");
   if (!gate) return;
-  if (signedInUser) {
-    gate.hidden = true;
-    gate.innerHTML = "";
-    return;
-  }
+  if (signedInUser) { gate.hidden = true; gate.innerHTML = ""; return; }
   gate.hidden = false;
   const order = ["Зам", "Кэш", "Док", "ЗУП", "Тэкс", "Нейла"];
-  gate.innerHTML = `<section class="auth-card">
-    <div class="auth-agents" aria-label="ИИ-агенты">${order.map((name, index) => agentAvatar(name, `auth-agent auth-agent-${index + 1}`)).join("")}</div>
-    <h1>Бухгалтерия AI</h1>
-    <button class="auth-enter" id="auth-sign-in" type="button">Войти</button>
-    ${authError ? `<p class="auth-error" role="status">${escapeHtml(authError)}</p>` : ""}
-  </section>`;
-  gate.querySelector("#auth-sign-in").addEventListener("click", enterAdminWorkspace);
+  gate.innerHTML = [
+    '<section class="auth-card">',
+    '<div class="auth-agents" aria-label="ИИ-агенты">' + order.map((name,index)=>agentAvatar(name,"auth-agent auth-agent-"+(index+1))).join("") + '</div>',
+    '<h1>Бухгалтерия AI</h1>',
+    '<form id="auth-email-form"><label for="auth-email">Электронная почта</label><input id="auth-email" name="email" type="email" autocomplete="email" placeholder="name@example.ru" value="' + escapeHtml(authEmail) + '" required><button class="auth-enter" id="auth-sign-in" type="submit"' + (authSending ? ' disabled' : '') + '>' + (authSending ? 'Отправляем письмо…' : 'Войти без пароля') + '</button></form>',
+    authMessage ? '<p class="auth-message" role="status">' + escapeHtml(authMessage) + '</p>' : '',
+    authError ? '<p class="auth-error" role="alert">' + escapeHtml(authError) + '</p>' : '',
+    '</section>'
+  ].join("");
 }
 
 function renderAccount() {
@@ -477,18 +464,8 @@ function bankPage(account = "51") {
 }
 
 function settingsOverviewPage() {
-  const row = (href, icon, tone, title, detail, meta = "") => `<a class="settings-ios-row" href="${href}"><span class="settings-ios-icon ${tone}" aria-hidden="true">${icon}</span><span class="settings-ios-copy"><strong>${title}</strong><small>${detail}</small></span>${meta ? `<span class="settings-ios-meta">${meta}</span>` : ""}<span class="settings-ios-chevron" aria-hidden="true">›</span></a>`;
-  return `
-    <section class="settings-overview">
-      <header class="settings-ios-heading"><h1>Настройки</h1><p>Рабочее пространство и команда проекта</p></header>
-      <section class="settings-ios-group" aria-label="Настройки проекта">
-        ${row("#connections", "⚙", "blue", "Настройки и интеграции", "Подключения и параметры проекта")}
-        ${row("#regulations", "▤", "purple", "Регламенты и агенты", "Правила работы и сотрудники")}
-      </section>
-      <section class="settings-ios-group" aria-label="Подключения и команда">
-        ${row("#projects", "▣", "orange", "Проекты клиентов", "Настроить состав команды и доступы")}
-      </section>
-    </section>`;
+  const role=signedInUser?.role==="admin"?"Администратор":"Клиент";
+  return '<section class="account-settings"><article class="settings-ios-group"><div class="account-settings-profile"><span class="account-settings-avatar" aria-hidden="true">А</span><div><h1>Рабочий аккаунт</h1><p>'+escapeHtml(signedInUser?.email || "")+'</p></div></div><dl class="account-settings-details"><div><dt>Кабинет</dt><dd>'+role+'</dd></div><div><dt>Способ входа</dt><dd>Подтверждение по почте</dd></div></dl></article><button type="button" class="secondary account-sign-out" data-account-sign-out>Выйти из аккаунта</button></section>';
 }
 
 function connectionsPage() {
@@ -678,8 +655,11 @@ async function runCashAudit(start, end) {
 }
 
 function render() {
+  if (!signedInUser) { screen.innerHTML = ""; renderAuthGate(); return; }
   const conversations = {home: "Зам", neila: "Кэш", "neila-chat": "Кэш", marta: "Док", "marta-chat": "Док", finance: "Нейла", "finance-chat": "Нейла", lev: "ЗУП", "lev-chat": "ЗУП", rita: "Тэкс", "rita-chat": "Тэкс", "team-chat": "Команда"};
   const route = location.hash.slice(1) || "home";
+  const extraPage = window.OporaWorkspacePages?.render(route,{user:signedInUser,employees,agentProfiles,agentAvatar,activities});
+  if (extraPage != null) { screen.innerHTML = extraPage; renderAccount(); return; }
   const selectedChat = conversations[route];
   const employee = employees.find(item => item.name === selectedChat);
   const selectedLabel = selectedChat === "Команда" ? "Общий чат" : selectedChat;
@@ -1112,11 +1092,34 @@ function archiveTaskAfterReview(taskId) {
   location.hash = "neila-archive";
 }
 
+window.addEventListener("opora-auth", event => {
+  signedInUser = event.detail?.user || null;
+  window.oporaRole = signedInUser?.role || "";
+  authError = event.detail?.error || "";
+  authMessage = event.detail?.message || "";
+  renderAccount();
+  render();
+});
+document.addEventListener("submit", async event => {
+  if (event.target.id !== "auth-email-form") return;
+  event.preventDefault();
+  authEmail = event.target.elements.email.value.trim();
+  if (authSending) return;
+  if (!window.NeilaAuth?.email) {
+    authError = "Служба входа ещё загружается. Подождите немного и повторите.";
+    authMessage = "";
+    renderAuthGate();
+    return;
+  }
+  authSending = true; authError = ""; authMessage = "";
+  renderAuthGate();
+  try { await window.NeilaAuth.email(authEmail); }
+  catch { authError = "Не удалось выполнить вход. Попробуйте ещё раз."; }
+  finally { authSending = false; renderAuthGate(); }
+});
+
 document.querySelector(".sidebar").addEventListener("click", event => {
-  const button = event.target.closest("button");
-  if (!button) return;
-  if (button.id === "sign-in") enterAdminWorkspace();
-  if (button.id === "sign-out") leaveAdminWorkspace();
+  if (event.target.closest("#sign-out")) window.NeilaAuth?.signOut();
 });
 
 screen.addEventListener("change", event => {
@@ -1197,7 +1200,7 @@ window.addEventListener("hashchange", () => {
   screen.focus();
 });
 document.addEventListener("click", event => {
-  if (event.target.closest("#messenger-account #sign-out")) leaveAdminWorkspace();
+  if (event.target.closest("[data-account-sign-out]")) window.NeilaAuth?.signOut();
 });
 renderAccount();
 restoreLegacyTaskResults();

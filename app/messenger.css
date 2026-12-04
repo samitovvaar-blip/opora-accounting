@@ -400,3 +400,92 @@ body.messenger-subpage.messenger-mode > main { width:100%;height:100dvh;min-heig
 .edo-journal .heading { display:flex;align-items:center;justify-content:space-between; }
 .edo-journal .empty-state { margin-top:10px; }
 @media(max-width:700px) { .edo-connection-layout { grid-template-columns:1fr; } }
+
+#auth-email-form label { display:block;margin:18px 0 7px;color:#4f5969;font-size:14px; }
+#auth-email-form input { width:100%;min-height:54px;padding:12px 16px;border:1px solid #DDE2EB;border-radius:16px;background:#fff;color:#17283f;font:inherit; }
+#auth-email-form .auth-enter { width:100%;margin-top:14px; }
+.auth-message { margin:14px 0 0;color:#173453;font-size:14px;line-height:1.5; }
+
+/* One settings navigation: drawer styling follows the account cards. */
+.messenger-menu { width:min(440px,92vw);padding:20px; }
+.messenger-menu-links { display:block;margin-top:18px; }
+.messenger-menu-links .settings-ios-group { margin:0 0 14px;border:1px solid #E5E5EC;border-radius:22px; }
+.messenger-menu-links .settings-ios-row { grid-template-columns:40px minmax(0,1fr) 12px;gap:12px;min-height:84px;padding:14px; }
+.messenger-menu-links .settings-ios-row:hover { background:#F8F9FC; }
+.messenger-menu-links .settings-ios-row + .settings-ios-row::before { left:66px;right:14px; }
+.messenger-menu-links .settings-ios-icon { width:40px;height:40px;border-radius:12px;flex-shrink:0; }
+.settings-ios-icon svg { width:21px;height:21px;display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round; }
+.messenger-menu-links .settings-ios-copy { gap:3px; }
+.messenger-menu-links .settings-ios-copy strong { color:#172B46;font-size:15px; }
+.messenger-menu-links .settings-ios-copy small { color:#7E8796;font-size:12px;white-space:normal; }
+.messenger-menu-head { min-height:46px; }
+.messenger-menu-head strong { font-size:21px; }
+.messenger-menu #messenger-account { margin-top:auto;padding:14px 5px 4px; }
+.account-settings { max-width:760px;margin:12px auto;padding:10px 0; }
+.account-settings-profile { display:flex;align-items:center;gap:14px;padding:22px; }
+.account-settings-profile h1 { margin:0 0 5px;color:#172B46;font-size:20px; }
+.account-settings-profile p { margin:0;color:#7A8494;overflow-wrap:anywhere; }
+.account-settings-avatar { display:grid;place-items:center;flex:0 0 52px;width:52px;height:52px;border-radius:50%;background:#173453;color:#fff;font-size:24px; }
+.account-settings-details { margin:0;padding:0 22px 10px; }
+.account-settings-details>div { display:flex;gap:15px;justify-content:space-between;padding:15px 0;border-top:1px solid #EBEDF1; }
+.account-settings-details dt { color:#7A8494; }
+.account-settings-details dd { margin:0;text-align:right;color:#172B46; }
+.account-sign-out { width:100%;margin-top:5px; }
+
+/* Full-page employee profiles and support conversation. */
+body.workspace-detail-page.messenger-mode>main { padding:0; }
+.workspace-detail-page .messenger.utility-page { display:block; }
+.workspace-detail-page .messenger-utility-panel { border:0;border-radius:0;padding:0 24px 24px; }
+.workspace-detail-page .messenger-utility-panel .chat-list { display:none; }
+.workspace-detail-page .messenger-subpage-content { max-width:1100px;margin:0 auto; }
+.profile-page { padding:12px 0 30px; }
+.profile-page-heading { display:flex;align-items:center;gap:18px;padding:12px 0 26px; }
+.agent-avatar.profile-page-avatar,.profile-page-avatar { width:76px;height:76px;flex:0 0 76px; }
+.profile-page-heading h1 { margin:0 0 4px;color:#172B46;font-size:28px;line-height:1.2; }
+.profile-page-heading p { margin:0;color:#7A8494;font-size:14px; }
+.group-profile-avatar { display:grid;place-items:center;border-radius:50%;background:#E6EAF4; }
+.group-profile-avatar .mark { width:40px;height:40px; }
+.workspace-section { margin:0 0 16px;padding:22px;border:1px solid #E5E8EF;border-radius:20px;background:#fff; }
+.workspace-section h2 { margin:0 0 12px;color:#172B46;font-size:18px;line-height:1.3; }
+.workspace-section h3 { margin:20px 0 10px;color:#657287;font-size:13px;font-weight:700; }
+.workspace-section p,.workspace-section li { color:#536176;font-size:14px;line-height:1.65; }
+.workspace-section p { margin:0 0 10px; }
+.workspace-section ul { display:grid;gap:7px;margin:10px 0;padding-left:20px; }
+.profile-chips { display:flex;flex-wrap:wrap;gap:8px; }
+.profile-chips span { padding:8px 12px;border-radius:11px;background:#F0F3F8;color:#173453;font-size:13px; }
+.profile-schedule { display:grid;grid-template-columns:1fr 1fr;gap:16px; }
+.profile-full-rules,.profile-support-link { display:inline-block;padding:8px 0;color:#173453;font-size:14px;font-weight:700;text-decoration:none; }
+.profile-journal-list { display:grid;gap:12px;margin:0;padding-left:20px; }
+.profile-journal-list p { margin:0; }
+.profile-journal-list time { color:#8A92A1;font-size:11px; }
+.workspace-section .page-empty,.page-empty { margin:18px 0;color:#8A92A1;font-size:14px; }
+.profile-feedback>div { display:flex;gap:10px;flex-wrap:wrap; }
+.profile-feedback button { color:#173453; }
+.support-menu-link { margin-top:0; }
+.support-page { display:flex;flex-direction:column;min-height:calc(100dvh - 105px);padding-top:8px; }
+.support-chat-heading { display:flex;align-items:center;gap:12px;padding:10px 0 18px; }
+.support-chat-heading h1 { margin:0;color:#172B46;font-size:24px; }
+.support-chat-heading p { margin:4px 0 0;color:#7A8494;font-size:13px; }
+.support-symbol { display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;border-radius:50%;background:#173453;color:#fff;font-size:27px;font-weight:800; }
+.support-delivery-note { margin:0;padding:11px 14px;border:1px solid #F7DFC5;border-radius:12px;background:#FFF6EB;color:#856441;font-size:12px;line-height:1.45; }
+.support-chat-stream { display:flex;flex:1;flex-direction:column;gap:14px;padding:20px 4px; }
+.support-message { align-self:flex-end;width:fit-content;max-width:min(86%,680px);padding:14px 16px;border-radius:18px 18px 4px 18px;background:#EDF1F8;color:#172B46; }
+.support-message>small { color:#657287;font-size:11px; }
+.support-message p { margin:7px 0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5; }
+.support-message time { color:#7A8494;font-size:10px; }
+#support-message-form { position:sticky;bottom:0;padding:12px 0 max(12px,env(safe-area-inset-bottom));background:#fff;border-top:1px solid #E5E8EF; }
+#support-message-form>label { display:flex;gap:10px;margin-bottom:8px;color:#8A92A1;font-size:11px; }
+#support-message-form>label span { color:#536176; }
+#support-message-form>div { display:flex;align-items:flex-end;gap:12px; }
+#support-message-form textarea { flex:1;min-width:0;resize:vertical;max-height:160px;padding:12px;border:1px solid #DBE0EA;border-radius:15px;font:inherit;font-size:14px; }
+#support-message-form .send-button { background:#173453;color:#fff; }
+.support-form-error { color:#B14D34;font-size:12px; }
+@media(max-width:700px) {
+  .workspace-detail-page .messenger-utility-panel { padding:0 16px 16px; }
+  .profile-page-heading { gap:14px;padding:10px 0 20px; }
+  .agent-avatar.profile-page-avatar,.profile-page-avatar { width:62px;height:62px;flex-basis:62px; }
+  .profile-page-heading h1 { font-size:25px; }
+  .profile-schedule { grid-template-columns:1fr;gap:0; }
+  .workspace-section { padding:18px;border-radius:17px; }
+  .profile-feedback button { width:100%; }
+}
