@@ -658,6 +658,8 @@ function render() {
   if (!signedInUser) { screen.innerHTML = ""; renderAuthGate(); return; }
   const conversations = {home: "Зам", neila: "Кэш", "neila-chat": "Кэш", marta: "Док", "marta-chat": "Док", finance: "Нейла", "finance-chat": "Нейла", lev: "ЗУП", "lev-chat": "ЗУП", rita: "Тэкс", "rita-chat": "Тэкс", "team-chat": "Команда"};
   const route = location.hash.slice(1) || "home";
+  const extraPage = window.OporaWorkspacePages?.render(route,{user:signedInUser,employees,agentProfiles,agentAvatar,activities});
+  if (extraPage != null) { screen.innerHTML = extraPage; renderAccount(); return; }
   const selectedChat = conversations[route];
   const employee = employees.find(item => item.name === selectedChat);
   const selectedLabel = selectedChat === "Команда" ? "Общий чат" : selectedChat;
