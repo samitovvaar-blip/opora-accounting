@@ -401,6 +401,12 @@ body.messenger-subpage.messenger-mode > main { width:100%;height:100dvh;min-heig
 .edo-next-steps ol { display:grid;gap:7px;margin:10px 0;padding-left:18px;color:#39485e;font-size:12px;line-height:1.45; }
 .edo-journal .heading { display:flex;align-items:center;justify-content:space-between; }
 .edo-journal .empty-state { margin-top:10px; }
+.edo-status-card label { display:grid;gap:6px;margin-top:12px;color:#173453;font-size:12px;font-weight:700; }
+.edo-status-card input { width:100%;min-height:42px;padding:8px 11px;border:1px solid #DDE2EB;border-radius:10px;background:#fff;color:#17283f;font:inherit; }
+.edo-status-card .button { margin-top:14px; }
+#sbis-feedback { margin:12px 0 0;color:#52617a;font-size:12px;line-height:1.45; }
+.sbis-document { display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #EEF0F4;color:#17283f;font-size:12px; }
+.sbis-document span { color:#6d7889;text-align:right; }
 @media(max-width:700px) { .edo-connection-layout { grid-template-columns:1fr; } }
 
 #auth-email-form label { display:block;margin:18px 0 7px;color:#4f5969;font-size:14px; }
