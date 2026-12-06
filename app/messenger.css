@@ -251,6 +251,8 @@ body.settings-mode > main { background:#F1F0F6; }
 .auth-card h1 { margin:0 0 30px;color:#16304F;font:800 clamp(30px,5vw,45px)/1.12 Nunito,Inter,sans-serif;letter-spacing:-.035em; }
 .auth-enter { width:100%;min-height:66px;border:0;border-radius:18px;background:#16304F;color:#fff;font:800 21px Nunito,Inter,sans-serif;cursor:pointer;transition:transform .15s ease,background .15s ease; }
 .auth-enter:hover { background:#23466e;transform:translateY(-1px); }
+.auth-link { display:flex;align-items:center;justify-content:center;margin-top:24px;text-decoration:none; }
+.auth-local-link { display:inline-block;margin-top:18px;color:#16304F;font-weight:700; }
 .auth-enter:focus-visible { outline:3px solid #9faedb;outline-offset:3px; }
 .auth-error { margin:16px 0 0;color:#a43c31;font-size:13px;line-height:1.45; }
 @media(max-width:600px) {
