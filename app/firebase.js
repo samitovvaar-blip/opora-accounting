@@ -16,8 +16,10 @@ const firebaseConfig = {
 };
 const ADMIN_EMAIL = "samitovvaar@gmail.com";
 const EMAIL_KEY = "opora-auth:pending-email";
+const SIGNED_IN_KEY = "opora-auth:signed-in";
 const auth = getAuth(initializeApp(firebaseConfig));
 auth.languageCode = "ru";
+const authChannel = typeof BroadcastChannel === "function" ? new BroadcastChannel("opora-auth") : null;
 const normalize = value => String(value || "").trim().toLowerCase();
 let sending = false;
 const describeUser = user => user?.emailVerified ? {
@@ -50,6 +52,10 @@ async function completeLink(email) {
     try { localStorage.removeItem(EMAIL_KEY); } catch {}
     history.replaceState({}, document.title, location.pathname + location.hash);
     notify();
+    // The confirmation may open in a second tab. Wake the original tab after
+    // Firebase has persisted the session so its login screen disappears too.
+    authChannel?.postMessage({type:"signed-in"});
+    try { localStorage.setItem(SIGNED_IN_KEY, String(Date.now())); } catch {}
   } catch (error) { authFailure(error); }
 }
 async function email(address) {
@@ -70,7 +76,7 @@ async function email(address) {
       handleCodeInApp: true,
     });
     try { localStorage.setItem(EMAIL_KEY, value); } catch {}
-    notify("", "Письмо отправлено. Откройте ссылку из письма в этом браузере — пароль не нужен.");
+    notify("", "Письмо отправлено. Подтвердите вход по ссылке в этом браузере — открытая вкладка приложения войдёт автоматически.");
   } catch (error) { authFailure(error); }
   finally { sending = false; }
 }
@@ -81,6 +87,17 @@ window.NeilaAuth = {
 };
 window.dispatchEvent(new Event("opora-auth-ready"));
 onAuthStateChanged(auth, () => notify());
+function resumeOpenTab() {
+  if (isSignInWithEmailLink(auth, location.href)) return;
+  if (!describeUser(auth.currentUser)) location.reload();
+  else notify();
+}
+if (authChannel) authChannel.onmessage = event => {
+  if (event.data?.type === "signed-in") resumeOpenTab();
+};
+window.addEventListener("storage", event => {
+  if (event.key === SIGNED_IN_KEY && event.newValue) resumeOpenTab();
+});
 if (isSignInWithEmailLink(auth, location.href)) {
   let pending = "";
   try { pending = localStorage.getItem(EMAIL_KEY) || ""; } catch {}
