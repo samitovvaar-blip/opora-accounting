@@ -201,7 +201,7 @@ function renderAuthGate() {
     '<section class="auth-card">',
     '<div class="auth-agents" aria-label="ИИ-агенты">' + order.map((name,index)=>agentAvatar(name,"auth-agent auth-agent-"+(index+1))).join("") + '</div>',
     '<h1>Бухгалтерия AI</h1>',
-    '<form id="auth-email-form"><label for="auth-email">Электронная почта</label><input id="auth-email" name="email" type="email" autocomplete="email" placeholder="name@example.ru" value="' + escapeHtml(authEmail) + '" required><button class="auth-enter" id="auth-sign-in" type="submit"' + (authSending ? ' disabled' : '') + '>' + (authSending ? 'Отправляем письмо…' : 'Войти без пароля') + '</button></form>',
+    '<form id="auth-email-form"><label for="auth-email">Электронная почта</label><input id="auth-email" name="email" type="email" autocomplete="email" placeholder="name@example.ru" value="' + escapeHtml(authEmail) + '" required><label for="auth-password">Пароль</label><input id="auth-password" name="password" type="password" autocomplete="current-password" required><button class="auth-enter" id="auth-sign-in" type="submit"' + (authSending ? ' disabled' : '') + '>' + (authSending ? 'Входим…' : 'Войти') + '</button></form><button class="auth-local-link" type="button" id="auth-reset-password">Задать или восстановить пароль</button>',
     authMessage ? '<p class="auth-message" role="status">' + escapeHtml(authMessage) + '</p>' : '',
     authError ? '<p class="auth-error" role="alert">' + escapeHtml(authError) + '</p>' : '',
     '</section>'
@@ -1114,8 +1114,9 @@ document.addEventListener("submit", async event => {
   if (event.target.id !== "auth-email-form") return;
   event.preventDefault();
   authEmail = event.target.elements.email.value.trim();
+  const password = event.target.elements.password.value;
   if (authSending) return;
-  if (!window.NeilaAuth?.email) {
+  if (!window.NeilaAuth?.password) {
     authError = "Служба входа ещё загружается. Подождите немного и повторите.";
     authMessage = "";
     renderAuthGate();
@@ -1123,9 +1124,16 @@ document.addEventListener("submit", async event => {
   }
   authSending = true; authError = ""; authMessage = "";
   renderAuthGate();
-  try { await window.NeilaAuth.email(authEmail); }
+  try { await window.NeilaAuth.password(authEmail, password); }
   catch (error) { console.error("Ошибка формы входа:", error); authError = "Не удалось отправить запрос из приложения. Обновите страницу и повторите попытку."; }
   finally { authSending = false; renderAuthGate(); }
+});
+document.addEventListener("click", async event => {
+  if (event.target.id !== "auth-reset-password") return;
+  const address = document.querySelector("#auth-email")?.value.trim();
+  if (!address) { authError = "Сначала введите почту."; renderAuthGate(); return; }
+  authEmail = address;
+  await window.NeilaAuth?.resetPassword(address);
 });
 
 document.querySelector(".sidebar").addEventListener("click", event => {
