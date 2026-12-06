@@ -33,6 +33,71 @@ SETTINGS_DIR = Path.home() / "Library" / "Application Support" / "OPORA Бухг
 CONNECTION_FILE = SETTINGS_DIR / "connection.json"
 KEYCHAIN_SERVICE = "OPORA Бухгалтерия · 1С"
 KEYCHAIN_ACCOUNT = "service-connection"
+SBIS_FILE = SETTINGS_DIR / "sbis.json"
+SBIS_KEYCHAIN_SERVICE = "OPORA Бухгалтерия · СБИС"
+SBIS_TYPES = {"ДокОтгрВх", "ДокОтгрИсх", "СчетВх", "СчетИсх", "АктСверкиДок"}
+
+
+def sbis_settings() -> dict[str, object]:
+    try:
+        return json.loads(SBIS_FILE.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def sbis_secret(account: str, value: str = "") -> str:
+    if not shutil.which("security"):
+        raise ValueError("Для ключей СБИС нужна Связка ключей macOS.")
+    if value:
+        result = subprocess.run(["security", "add-generic-password", "-U", "-s", SBIS_KEYCHAIN_SERVICE,
+                                 "-a", account, "-w", value], capture_output=True, text=True, check=False)
+        if result.returncode:
+            raise ValueError("Не удалось сохранить ключ СБИС в Связке ключей.")
+        return value
+    result = subprocess.run(["security", "find-generic-password", "-w", "-s", SBIS_KEYCHAIN_SERVICE,
+                             "-a", account], capture_output=True, text=True, check=False)
+    return result.stdout.rstrip("\n") if result.returncode == 0 else ""
+
+
+def sbis_status() -> dict[str, object]:
+    settings = sbis_settings()
+    return {"clientId": settings.get("clientId", ""), "status": settings.get("status", "not_checked"),
+            "checkedAt": settings.get("checkedAt", ""), "error": settings.get("error", ""),
+            "keysSaved": bool(sbis_secret("app-secret") and sbis_secret("service-key"))}
+
+
+def sbis_token(client_id: str, app_secret: str, service_key: str) -> str:
+    body = json.dumps({"app_client_id": client_id, "app_secret": app_secret,
+                       "secret_key": service_key}).encode("utf-8")
+    request = urllib.request.Request("https://online.sbis.ru/oauth/service/", data=body,
+                                     headers={"Content-Type": "application/json", "Accept": "application/json"})
+    with urllib.request.urlopen(request, timeout=20, context=ssl.create_default_context()) as response:
+        result = json.loads(response.read(MAX_BODY))
+    token = result.get("token")
+    if not isinstance(token, str) or not token:
+        raise ValueError("СБИС не выдал токен. Проверьте ключи и права приложения.")
+    return token
+
+
+def sbis_documents(token: str, doc_type: str, direction: str) -> list[dict[str, str]]:
+    if doc_type not in SBIS_TYPES or direction not in {"Входящий", "Исходящий"}:
+        raise ValueError("Некорректный фильтр документов СБИС.")
+    query = {"jsonrpc": "2.0", "method": "СБИС.СписокДокументов", "params": {"Фильтр": {
+        "Тип": doc_type, "Направление": direction,
+        "Навигация": {"РазмерСтраницы": "20", "Страница": "0"}}}, "id": 1}
+    request = urllib.request.Request("https://online.sbis.ru/service/?srv=1",
+                                     data=json.dumps(query, ensure_ascii=False).encode("utf-8"),
+                                     headers={"Content-Type": "application/json-rpc; charset=utf-8",
+                                              "X-SBISAccessToken": token})
+    with urllib.request.urlopen(request, timeout=25, context=ssl.create_default_context()) as response:
+        result = json.loads(response.read(2 * 1024 * 1024))
+    if result.get("error"):
+        raise ValueError("СБИС отклонил запрос списка документов. Проверьте права API ЭДО.")
+    rows = result.get("result", {}).get("Документ", [])
+    if not isinstance(rows, list):
+        raise ValueError("СБИС вернул неожиданный формат списка документов.")
+    return [{key: str(row.get(key, "")) for key in ("Идентификатор", "Дата", "Номер", "Сумма", "Название", "Тип", "Направление")}
+            for row in rows if isinstance(row, dict)]
 
 
 def is_private_host(hostname: str) -> bool:
@@ -358,6 +423,9 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self) -> None:
+        if self.path == "/api/sbis/status":
+            self.send_json(HTTPStatus.OK, sbis_status())
+            return
         if self.path == "/api/1c/cash-audit/latest":
             path = SETTINGS_DIR / "cash-audit.json"
             self.send_json(HTTPStatus.OK, {"report": json.loads(path.read_text()) if path.exists() else None})
@@ -368,8 +436,11 @@ class Handler(SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_POST(self) -> None:
-        if self.path not in {"/api/1c/test", "/api/1c/bank-preview", "/api/1c/monthly-preview", "/api/1c/reconcile", "/api/1c/accounting-schema", "/api/1c/cash-audit"}:
+        if self.path not in {"/api/1c/test", "/api/1c/bank-preview", "/api/1c/monthly-preview", "/api/1c/reconcile", "/api/1c/accounting-schema", "/api/1c/cash-audit", "/api/sbis/connect", "/api/sbis/documents"}:
             self.send_json(HTTPStatus.NOT_FOUND, {"error": "Маршрут не найден."})
+            return
+        if self.path.startswith("/api/sbis/"):
+            self.handle_sbis()
             return
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -452,6 +523,46 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
         except Exception:
             self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "Не удалось проверить подключение."})
+
+    def handle_sbis(self) -> None:
+        origin = self.headers.get("Origin", "")
+        if origin and urllib.parse.urlsplit(origin).hostname not in {"localhost", "127.0.0.1"}:
+            self.send_json(HTTPStatus.FORBIDDEN, {"error": "Откройте локальное рабочее место."})
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if length <= 0 or length > MAX_BODY:
+                raise ValueError("Некорректный размер запроса.")
+            payload = json.loads(self.rfile.read(length))
+            settings = sbis_settings()
+            client_id = str(payload.get("clientId") or settings.get("clientId") or "").strip()
+            app_secret = str(payload.get("appSecret") or sbis_secret("app-secret"))
+            service_key = str(payload.get("serviceKey") or sbis_secret("service-key"))
+            if not client_id or not app_secret or not service_key:
+                raise ValueError("Укажите ID приложения, защищённый и сервисный ключи СБИС.")
+            token = sbis_token(client_id, app_secret, service_key)
+            if self.path == "/api/sbis/connect":
+                if payload.get("save"):
+                    sbis_secret("app-secret", app_secret)
+                    sbis_secret("service-key", service_key)
+                    SETTINGS_DIR.mkdir(parents=True, exist_ok=True)
+                    temp = SBIS_FILE.with_suffix(".tmp")
+                    temp.write_text(json.dumps({"clientId": client_id, "status": "connected",
+                                                "checkedAt": datetime.now(timezone.utc).isoformat()}), encoding="utf-8")
+                    os.chmod(temp, 0o600)
+                    temp.replace(SBIS_FILE)
+                self.send_json(HTTPStatus.OK, {"ok": True, "status": "connected"})
+            else:
+                self.send_json(HTTPStatus.OK, {"ok": True, "documents": sbis_documents(
+                    token, str(payload.get("type", "ДокОтгрВх")), str(payload.get("direction", "Входящий")))})
+        except urllib.error.HTTPError as error:
+            self.send_json(HTTPStatus.BAD_GATEWAY, {"error": f"СБИС вернул HTTP {error.code}. Проверьте ключи и права API."})
+        except (urllib.error.URLError, TimeoutError):
+            self.send_json(HTTPStatus.BAD_GATEWAY, {"error": "Нет связи со СБИС. Повторите попытку позже."})
+        except (ValueError, json.JSONDecodeError) as error:
+            self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
+        except Exception:
+            self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "Не удалось выполнить запрос СБИС."})
 
 
 if __name__ == "__main__":
