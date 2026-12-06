@@ -1114,7 +1114,7 @@ document.addEventListener("submit", async event => {
   authSending = true; authError = ""; authMessage = "";
   renderAuthGate();
   try { await window.NeilaAuth.email(authEmail); }
-  catch { authError = "Не удалось выполнить вход. Попробуйте ещё раз."; }
+  catch (error) { console.error("Ошибка формы входа:", error); authError = "Не удалось отправить запрос из приложения. Обновите страницу и повторите попытку."; }
   finally { authSending = false; renderAuthGate(); }
 });
 
