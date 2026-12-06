@@ -540,6 +540,8 @@ class Handler(SimpleHTTPRequestHandler):
             service_key = str(payload.get("serviceKey") or sbis_secret("service-key"))
             if not client_id or not app_secret or not service_key:
                 raise ValueError("Укажите ID приложения, защищённый и сервисный ключи СБИС.")
+            if service_key == client_id:
+                raise ValueError("Сервисный ключ не может совпадать с ID подключения. Скачайте отдельный ключ в карточке приложения СБИС.")
             token = sbis_token(client_id, app_secret, service_key)
             if self.path == "/api/sbis/connect":
                 if payload.get("save"):
