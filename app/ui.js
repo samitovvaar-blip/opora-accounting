@@ -495,6 +495,10 @@ function connectionsPage() {
 }
 function edoConnectorPage(provider) {
   const isSbis=provider==="СБИС";
+  if (isSbis) {
+    const local=["localhost","127.0.0.1"].includes(location.hostname);
+    return `<section class="edo-integration-page"><a class="integration-back" href="#connections">← Все интеграции</a><header><span class="integration-service-icon">С</span><div><h1>СБИС</h1><p>Документы для агента Док</p></div></header>${local ? `<div class="edo-connection-layout"><form id="sbis-form" class="edo-status-card"><h2>Подключение СБИС</h2><p>Создайте приложение с сервисной авторизацией в кабинете Saby. Ключи сохраняются только в Связке ключей этого Mac.</p><label>ID приложения<input name="clientId" autocomplete="off" required placeholder="app_client_id"></label><label>Защищённый ключ<input name="appSecret" type="password" autocomplete="new-password" placeholder="app_secret"></label><label>Сервисный ключ<input name="serviceKey" type="password" autocomplete="new-password" placeholder="secret_key"></label><button type="submit" class="button">Подключить и проверить</button><p id="sbis-feedback" role="status">Проверяем сохранённое подключение…</p></form><article class="edo-next-steps"><h2>Как получить ключи</h2><ol><li>В СБИС откройте настройки интеграции и добавьте приложение.</li><li>Включите сервисную авторизацию и права на чтение API ЭДО.</li><li>Скопируйте три параметра в форму слева.</li></ol><a href="https://saby.ru/help/integration/api/auth/service" target="_blank" rel="noopener">Инструкция СБИС ↗</a></article></div><section class="edo-journal"><div class="heading"><h2>Документы СБИС</h2><button type="button" class="secondary" id="sbis-load-documents">Обновить список</button></div><p>Только чтение: поступления, реализации, счета и акты сверки.</p><div id="sbis-documents" class="empty-state">Сначала подключите СБИС.</div></section>` : `<article class="edo-status-card"><h2>Подключение в локальной версии</h2><p>Введите ключи СБИС только в локальном рабочем месте на вашем компьютере.</p><a class="button" href="http://localhost:8787/#connections-sbis" target="_blank" rel="noopener noreferrer">Открыть локальную версию</a></article>`}</section>`;
+  }
   const intro=isSbis ? "Обмен документами через сервис СБИС" : "Обмен документами через Контур.Диадок";
   const steps=isSbis
     ? ["Выбрать организацию и направление обмена", "Настроить защищённый серверный шлюз СБИС и хранение ключа доступа", "Проверить входящие и исходящие документы на тестовом периоде"]
@@ -713,9 +717,33 @@ function render() {
   document.body.classList.toggle("settings-mode", ["settings", "connections", "connections-1c", "connections-sbis", "connections-diadoc", "connections-telegram", "regulations", "projects"].includes(page));
   screen.innerHTML = page === "settings" ? settingsOverviewPage() : page === "bank" || page === "neila-bank" ? bankPage("51") : page === "neila-cash" ? bankPage("50") : page === "analytics" || page === "neila-control" ? analyticsPage() : page === "approvals" ? approvalsPage() : page === "neila-tasks" ? neilaTasksPage() : page === "neila-archive" ? neilaArchivePage() : page === "neila-history" ? neilaHistoryPage() : page === "neila" ? neilaHub() : page === "connections" ? connectionsPage() : page === "connections-1c" ? oneCConnectionPage() : page === "connections-sbis" ? edoConnectorPage("СБИС") : page === "connections-diadoc" ? edoConnectorPage("Диадок") : page === "connections-telegram" ? "<section class=\"integration-hub\"><h1>Telegram</h1><p>Для личного чата с агентами нужен Telegram-бот и серверный обработчик. Секрет бота не хранится в браузере.</p><a href=\"https://t.me/BotFather\" target=\"_blank\" rel=\"noopener\">Открыть BotFather ↗</a><p><a href=\"#connections\">← Ко всем интеграциям</a></p></section>" : page === "regulations" ? regulationsPage() : page === "projects" ? projectsPage() : ["marta","lev","rita"].includes(page) ? agentWorkspaceChat(({marta:"Док",lev:"ЗУП",rita:"Тэкс"})[page]) : nonBank(page);
   renderAccount();
+  if (page === "connections-sbis" && ["localhost","127.0.0.1"].includes(location.hostname)) {
+    fetch("/api/sbis/status", {cache:"no-store"}).then(r=>r.json()).then(state=>{
+      const form=document.querySelector("#sbis-form");
+      if (!form) return;
+      form.elements.clientId.value=state.clientId || "";
+      document.querySelector("#sbis-feedback").textContent=state.keysSaved ? `Ключи сохранены. ${state.status === "connected" ? "Последняя проверка прошла успешно." : "Нажмите «Подключить и проверить»."}` : "Ключи пока не сохранены.";
+    }).catch(()=>{ const line=document.querySelector("#sbis-feedback"); if(line) line.textContent="Локальный сервис недоступен. Перезапустите локальное рабочее место."; });
+  }
 }
 
 screen.addEventListener("submit", async event => {
+  if (event.target.id === "sbis-form") {
+    event.preventDefault();
+    const form=event.target;
+    const line=form.querySelector("#sbis-feedback");
+    const button=form.querySelector('button[type="submit"]');
+    button.disabled=true; line.textContent="Проверяем доступ к СБИС…";
+    try {
+      const payload=Object.fromEntries(new FormData(form)); payload.save=true;
+      const response=await fetch("/api/sbis/connect", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload)});
+      const result=await response.json();
+      if(!response.ok) throw new Error(result.error || "Не удалось подключить СБИС.");
+      form.elements.appSecret.value=""; form.elements.serviceKey.value="";
+      line.textContent="СБИС подключён. Ключи сохранены в Связке ключей Mac. Теперь можно прочитать список документов.";
+    } catch(error) { line.textContent=error.message; }
+    button.disabled=false; return;
+  }
   if (event.target.id === "project-create-form") {
     event.preventDefault();
     const data = new FormData(event.target);
@@ -926,6 +954,20 @@ async function toggleVoiceRecording() {
 screen.addEventListener("click", event => {
   const button = event.target.closest("button");
   if (!button) return;
+  if (button.id === "sbis-load-documents") {
+    const target=document.querySelector("#sbis-documents");
+    button.disabled=true; target.textContent="Читаем документы СБИС…";
+    Promise.all(["ДокОтгрВх","ДокОтгрИсх","СчетВх","СчетИсх","АктСверкиДок"].map(async type=>{
+      const direction=type.endsWith("Исх") ? "Исходящий" : "Входящий";
+      const response=await fetch("/api/sbis/documents", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type,direction})});
+      const data=await response.json(); if(!response.ok) throw new Error(data.error || "Не удалось прочитать документы.");
+      return data.documents || [];
+    })).then(groups=>{
+      const documents=groups.flat().sort((a,b)=>{ const date=s=>s.split(".").reverse().join(""); return date(b.Дата).localeCompare(date(a.Дата)); }).slice(0,40);
+      target.innerHTML=documents.length ? documents.map(item=>`<div class="sbis-document"><strong>${escapeHtml(item.Название || item.Тип)} № ${escapeHtml(item.Номер)}</strong><span>${escapeHtml(item.Дата)} · ${escapeHtml(item.Направление)} · ${escapeHtml(item.Сумма)}</span></div>`).join("") : "Документов по выбранным типам пока нет.";
+    }).catch(error=>{target.textContent=error.message;}).finally(()=>{button.disabled=false;});
+    return;
+  }
   if (button.dataset.projectView) {
     const project = readClientProjects().find(item => item.id === button.dataset.projectView);
     const routes = {"Кэш":"neila","Нейла":"finance","Док":"marta","ЗУП":"lev","Тэкс":"rita"};
