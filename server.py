@@ -66,6 +66,16 @@ def sbis_status() -> dict[str, object]:
             "keysSaved": bool(sbis_secret("app-secret") and sbis_secret("service-key"))}
 
 
+def write_sbis_status(client_id: str, status: str, error: str = "") -> None:
+    SETTINGS_DIR.mkdir(parents=True, exist_ok=True)
+    temp = SBIS_FILE.with_suffix(".tmp")
+    temp.write_text(json.dumps({"clientId": client_id, "status": status,
+                                "checkedAt": datetime.now(timezone.utc).isoformat(),
+                                "error": error}, ensure_ascii=False), encoding="utf-8")
+    os.chmod(temp, 0o600)
+    temp.replace(SBIS_FILE)
+
+
 def sbis_token(client_id: str, app_secret: str, service_key: str) -> str:
     body = json.dumps({"app_client_id": client_id, "app_secret": app_secret,
                        "secret_key": service_key}).encode("utf-8")
@@ -436,7 +446,7 @@ class Handler(SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_POST(self) -> None:
-        if self.path not in {"/api/1c/test", "/api/1c/bank-preview", "/api/1c/monthly-preview", "/api/1c/reconcile", "/api/1c/accounting-schema", "/api/1c/cash-audit", "/api/sbis/connect", "/api/sbis/documents"}:
+        if self.path not in {"/api/1c/test", "/api/1c/bank-preview", "/api/1c/monthly-preview", "/api/1c/reconcile", "/api/1c/accounting-schema", "/api/1c/cash-audit", "/api/sbis/connect", "/api/sbis/check", "/api/sbis/documents"}:
             self.send_json(HTTPStatus.NOT_FOUND, {"error": "Маршрут не найден."})
             return
         if self.path.startswith("/api/sbis/"):
@@ -543,25 +553,28 @@ class Handler(SimpleHTTPRequestHandler):
             if service_key == client_id:
                 raise ValueError("Сервисный ключ не может совпадать с ID подключения. Скачайте отдельный ключ в карточке приложения СБИС.")
             token = sbis_token(client_id, app_secret, service_key)
-            if self.path == "/api/sbis/connect":
-                if payload.get("save"):
+            if self.path in {"/api/sbis/connect", "/api/sbis/check"}:
+                # Авторизация проверяет ключи; чтение одного документа проверяет право ЭДО.
+                sbis_documents(token, "ДокОтгрВх", "Входящий")
+                if self.path == "/api/sbis/connect" and payload.get("save"):
                     sbis_secret("app-secret", app_secret)
                     sbis_secret("service-key", service_key)
-                    SETTINGS_DIR.mkdir(parents=True, exist_ok=True)
-                    temp = SBIS_FILE.with_suffix(".tmp")
-                    temp.write_text(json.dumps({"clientId": client_id, "status": "connected",
-                                                "checkedAt": datetime.now(timezone.utc).isoformat()}), encoding="utf-8")
-                    os.chmod(temp, 0o600)
-                    temp.replace(SBIS_FILE)
+                write_sbis_status(client_id, "connected")
                 self.send_json(HTTPStatus.OK, {"ok": True, "status": "connected"})
             else:
                 self.send_json(HTTPStatus.OK, {"ok": True, "documents": sbis_documents(
                     token, str(payload.get("type", "ДокОтгрВх")), str(payload.get("direction", "Входящий")))})
         except urllib.error.HTTPError as error:
+            if self.path == "/api/sbis/check" and "client_id" in locals():
+                write_sbis_status(client_id, "error", f"СБИС вернул HTTP {error.code}.")
             self.send_json(HTTPStatus.BAD_GATEWAY, {"error": f"СБИС вернул HTTP {error.code}. Проверьте ключи и права API."})
         except (urllib.error.URLError, TimeoutError):
+            if self.path == "/api/sbis/check" and "client_id" in locals():
+                write_sbis_status(client_id, "error", "Нет связи со СБИС.")
             self.send_json(HTTPStatus.BAD_GATEWAY, {"error": "Нет связи со СБИС. Повторите попытку позже."})
         except (ValueError, json.JSONDecodeError) as error:
+            if self.path == "/api/sbis/check" and "client_id" in locals():
+                write_sbis_status(client_id, "error", str(error))
             self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
         except Exception:
             self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "Не удалось выполнить запрос СБИС."})
