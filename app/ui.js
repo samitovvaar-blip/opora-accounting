@@ -213,7 +213,8 @@ function renderAccount() {
   if (!account) return;
   renderAuthGate();
   if (signedInUser) {
-    account.innerHTML = `<span class="account-name">${escapeHtml(signedInUser.name)}</span><span class="account-email">${escapeHtml(signedInUser.email)}</span><button class="secondary" id="sign-out">Выйти</button>`;
+    const local=location.hostname==="localhost" || location.hostname==="127.0.0.1";
+    account.innerHTML = `<span class="account-name">${escapeHtml(signedInUser.name)}</span><span class="account-email">${escapeHtml(signedInUser.email)}</span>${local?'':'<button class="secondary" id="sign-out">Выйти</button>'}`;
     return;
   }
   account.innerHTML = "";
@@ -475,15 +476,18 @@ function bankPage(account = "51") {
 
 function settingsOverviewPage() {
   const role=signedInUser?.role==="admin"?"Администратор":"Клиент";
-  return '<section class="account-settings"><article class="settings-ios-group"><div class="account-settings-profile"><span class="account-settings-avatar" aria-hidden="true">А</span><div><h1>Рабочий аккаунт</h1><p>'+escapeHtml(signedInUser?.email || "")+'</p></div></div><dl class="account-settings-details"><div><dt>Кабинет</dt><dd>'+role+'</dd></div><div><dt>Способ входа</dt><dd>Подтверждение по почте</dd></div></dl></article><button type="button" class="secondary account-sign-out" data-account-sign-out>Выйти из аккаунта</button></section>';
+  const local=location.hostname==="localhost" || location.hostname==="127.0.0.1";
+  return '<section class="account-settings"><article class="settings-ios-group"><div class="account-settings-profile"><span class="account-settings-avatar" aria-hidden="true">А</span><div><h1>Рабочий аккаунт</h1><p>'+escapeHtml(signedInUser?.email || "Локальная версия для тестирования интеграций")+'</p></div></div><dl class="account-settings-details"><div><dt>Кабинет</dt><dd>'+role+'</dd></div><div><dt>Способ входа</dt><dd>'+(local?'Только на этом компьютере':'Почта и пароль')+'</dd></div></dl></article>'+(local?'':'<button type="button" class="secondary account-sign-out" data-account-sign-out>Выйти из аккаунта</button>')+'</section>';
 }
 
 function connectionsPage() {
   const state=connectionState;
+  const isLocal=location.hostname==="localhost" || location.hostname==="127.0.0.1";
   const oneCLabel=state.status==="connected"?"Подключено":state.status==="error"?"Есть ошибка":state.saved?"Нужно проверить":"Не подключено";
   const oneCDetail=state.checkedAt?new Date(state.checkedAt).toLocaleString("ru-RU"):"Проверка соединения с базой";
   const service=(icon,title,detail,status,href)=>`<a class="integration-service" href="${href}"><span class="integration-service-icon">${icon}</span><span><strong>${title}</strong><small>${detail}</small></span><span class="integration-service-status">${status}</span><b>›</b></a>`;
   return `<section class="integration-hub"><header class="integration-hub-heading"><h1>Интеграции</h1><p>Подключайте только те источники, которые нужны вашему проекту.</p></header>
+    ${isLocal?'<section class="integration-service-group"><h2>Тестовое рабочее место</h2><p>Вы работаете в локальной версии на этом компьютере. Здесь можно проверять подключение 1С.</p></section>':'<section class="integration-service-group"><h2>Тестирование интеграций</h2><p>Для подключения 1С на вашем компьютере откройте локальное рабочее место. Оно должно быть запущено на этом компьютере.</p><a class="button" href="http://localhost:8787/#connections" target="_blank" rel="noopener noreferrer">Перейти на локальную версию</a></section>'}
     <section class="integration-service-group"><h2>Учётная система</h2>${service("1С","1С:Предприятие","База, остатки и документы",oneCLabel+" · "+oneCDetail,"#connections-1c")}</section>
     <section class="integration-service-group"><h2>Электронный документооборот</h2>${service("С","СБИС","Входящие и исходящие документы","Подключение не настроено","#connections-sbis")}${service("Д","Диадок","Входящие и исходящие документы","Подключение не настроено","#connections-diadoc")}</section>
     <section class="integration-service-group"><h2>Связь с командой</h2>${service("TG","Telegram","Чат с вами и уведомления","Нужен защищённый сервер для бота","#connections-telegram")}</section>
