@@ -34,17 +34,27 @@ const notify = (error = "", message = "") => {
   window.dispatchEvent(new CustomEvent("opora-auth", {detail:state}));
 };
 function authFailure(error) {
+  const code = typeof error?.code === "string" && error.code.startsWith("auth/") ? error.code : "auth/unknown";
   const messages = {
     "auth/unauthorized-continue-uri": "Адрес приложения не разрешён в настройках входа.",
     "auth/unauthorized-domain": "Адрес приложения не разрешён в настройках входа.",
+    "auth/invalid-continue-uri": "Адрес возврата в приложение некорректен.",
+    "auth/invalid-hosting-link-domain": "Домен ссылки на вход не настроен в Firebase.",
     "auth/operation-not-allowed": "Вход по ссылке на почту ещё не включён в Firebase.",
+    "auth/configuration-not-found": "В проекте Firebase не найдена настройка входа по почте.",
+    "auth/app-not-authorized": "Это приложение не разрешено в проекте Firebase.",
+    "auth/invalid-api-key": "Ключ подключения приложения к Firebase неверный.",
     "auth/invalid-email": "Проверьте адрес электронной почты.",
     "auth/invalid-action-code": "Ссылка недействительна или уже использована. Запросите новое письмо.",
     "auth/expired-action-code": "Срок действия ссылки истёк. Запросите новое письмо.",
+    "auth/user-disabled": "Этот аккаунт отключён в Firebase Authentication.",
+    "auth/web-storage-unsupported": "Браузер блокирует сохранение входа. Разрешите данные сайта или откройте его в обычном окне.",
     "auth/network-request-failed": "Нет связи со службой входа. Проверьте интернет и повторите попытку.",
+    "auth/timeout": "Служба входа не ответила вовремя. Повторите попытку.",
     "auth/too-many-requests": "Слишком много попыток. Подождите немного и запросите письмо ещё раз.",
   };
-  notify(messages[error?.code] || "Не удалось выполнить вход. Попробуйте ещё раз.");
+  console.error("Firebase Authentication:", code, error);
+  notify((messages[code] || "Не удалось выполнить вход.") + " Код: " + code + ".");
 }
 async function completeLink(email) {
   try {
@@ -54,7 +64,7 @@ async function completeLink(email) {
     notify();
     // The confirmation may open in a second tab. Wake the original tab after
     // Firebase has persisted the session so its login screen disappears too.
-    authChannel?.postMessage({type:"signed-in"});
+    try { authChannel?.postMessage({type:"signed-in"}); } catch (error) { console.warn("Не удалось сообщить другой вкладке о входе:", error); }
     try { localStorage.setItem(SIGNED_IN_KEY, String(Date.now())); } catch {}
   } catch (error) { authFailure(error); }
 }
