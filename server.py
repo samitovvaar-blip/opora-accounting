@@ -35,6 +35,8 @@ KEYCHAIN_SERVICE = "OPORA Бухгалтерия · 1С"
 KEYCHAIN_ACCOUNT = "service-connection"
 SBIS_FILE = SETTINGS_DIR / "sbis.json"
 SBIS_KEYCHAIN_SERVICE = "OPORA Бухгалтерия · СБИС"
+DIADOC_FILE = SETTINGS_DIR / "diadoc.json"
+DIADOC_KEYCHAIN_SERVICE = "OPORA Бухгалтерия · Диадок"
 SBIS_TYPES = {"ДокОтгрВх", "ДокОтгрИсх", "СчетВх", "СчетИсх", "АктСверкиДок"}
 
 
@@ -43,6 +45,66 @@ def sbis_settings() -> dict[str, object]:
         return json.loads(SBIS_FILE.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return {}
+
+
+def diadoc_settings() -> dict[str, object]:
+    try:
+        return json.loads(DIADOC_FILE.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def diadoc_secret(account: str, value: str = "") -> str:
+    if not shutil.which("security"):
+        raise ValueError("Для ключей Диадока нужна Связка ключей macOS.")
+    command = (["security", "add-generic-password", "-U", "-s", DIADOC_KEYCHAIN_SERVICE,
+                "-a", account, "-w", value] if value else
+               ["security", "find-generic-password", "-w", "-s", DIADOC_KEYCHAIN_SERVICE, "-a", account])
+    result = subprocess.run(command, capture_output=True, text=True, check=False)
+    if value and result.returncode:
+        raise ValueError("Не удалось сохранить ключ Диадока в Связке ключей.")
+    return value if value else (result.stdout.rstrip("\n") if result.returncode == 0 else "")
+
+
+def diadoc_status() -> dict[str, object]:
+    settings = diadoc_settings()
+    return {"clientId": settings.get("clientId", ""), "status": settings.get("status", "not_checked"),
+            "checkedAt": settings.get("checkedAt", ""), "error": settings.get("error", ""),
+            "organizations": settings.get("organizations", []),
+            "keysSaved": bool(diadoc_secret("client-secret") and diadoc_secret("refresh-token"))}
+
+
+def write_diadoc_status(client_id: str, status: str, error: str = "", organizations: list | None = None) -> None:
+    SETTINGS_DIR.mkdir(parents=True, exist_ok=True)
+    settings = {"clientId": client_id, "status": status, "checkedAt": datetime.now(timezone.utc).isoformat(),
+                "error": error, "organizations": organizations if organizations is not None else diadoc_settings().get("organizations", [])}
+    temp = DIADOC_FILE.with_suffix(".tmp")
+    temp.write_text(json.dumps(settings, ensure_ascii=False), encoding="utf-8")
+    os.chmod(temp, 0o600)
+    temp.replace(DIADOC_FILE)
+
+
+def check_diadoc(client_id: str, client_secret: str, refresh_token: str) -> list[dict[str, str]]:
+    data = urllib.parse.urlencode({"grant_type": "refresh_token", "client_id": client_id,
+                                   "client_secret": client_secret, "refresh_token": refresh_token}).encode()
+    request = urllib.request.Request("https://identity.kontur.ru/connect/token", data=data,
+                                     headers={"Content-Type": "application/x-www-form-urlencoded"}, method="POST")
+    with urllib.request.urlopen(request, timeout=20) as response:
+        token = json.load(response)
+    access_token = token.get("access_token")
+    rotated = token.get("refresh_token")
+    if not access_token or not rotated:
+        raise ValueError("Диадок не выдал новые токены. Проверьте права приложения.")
+    # Refresh token одноразовый: сохранить новый до следующего запроса API.
+    diadoc_secret("refresh-token", rotated)
+    request = urllib.request.Request("https://diadoc-api.kontur.ru/GetMyOrganizations",
+                                     headers={"Authorization": f"Bearer {access_token}", "Accept": "application/json"})
+    with urllib.request.urlopen(request, timeout=20) as response:
+        result = json.load(response)
+    entries = result.get("Organizations", []) if isinstance(result, dict) else result
+    return [{"name": str(item.get("FullName") or item.get("ShortName") or item.get("Name") or "Организация"),
+             "boxId": str(item.get("Boxes", [{}])[0].get("BoxId", "")) if item.get("Boxes") else ""}
+            for item in entries if isinstance(item, dict)]
 
 
 def sbis_secret(account: str, value: str = "") -> str:
@@ -433,6 +495,9 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self) -> None:
+        if self.path == "/api/diadoc/status":
+            self.send_json(HTTPStatus.OK, diadoc_status())
+            return
         if self.path == "/api/sbis/status":
             self.send_json(HTTPStatus.OK, sbis_status())
             return
@@ -446,11 +511,14 @@ class Handler(SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_POST(self) -> None:
-        if self.path not in {"/api/1c/test", "/api/1c/bank-preview", "/api/1c/monthly-preview", "/api/1c/reconcile", "/api/1c/accounting-schema", "/api/1c/cash-audit", "/api/sbis/connect", "/api/sbis/check", "/api/sbis/documents"}:
+        if self.path not in {"/api/1c/test", "/api/1c/bank-preview", "/api/1c/monthly-preview", "/api/1c/reconcile", "/api/1c/accounting-schema", "/api/1c/cash-audit", "/api/sbis/connect", "/api/sbis/check", "/api/sbis/documents", "/api/diadoc/connect", "/api/diadoc/check"}:
             self.send_json(HTTPStatus.NOT_FOUND, {"error": "Маршрут не найден."})
             return
         if self.path.startswith("/api/sbis/"):
             self.handle_sbis()
+            return
+        if self.path.startswith("/api/diadoc/"):
+            self.handle_diadoc()
             return
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -533,6 +601,41 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
         except Exception:
             self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "Не удалось проверить подключение."})
+
+    def handle_diadoc(self) -> None:
+        origin = self.headers.get("Origin", "")
+        if origin and urllib.parse.urlsplit(origin).hostname not in {"localhost", "127.0.0.1"}:
+            self.send_json(HTTPStatus.FORBIDDEN, {"error": "Откройте локальное рабочее место."})
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if length <= 0 or length > MAX_BODY:
+                raise ValueError("Некорректный размер запроса.")
+            payload = json.loads(self.rfile.read(length))
+            client_id = str(payload.get("clientId") or diadoc_settings().get("clientId") or "").strip()
+            client_secret = str(payload.get("clientSecret") or diadoc_secret("client-secret"))
+            refresh_token = str(payload.get("refreshToken") or diadoc_secret("refresh-token"))
+            if not client_id or not client_secret or not refresh_token:
+                raise ValueError("Нужны Client ID, API-ключ и Refresh Token из Кабинета интегратора Контура.")
+            organizations = check_diadoc(client_id, client_secret, refresh_token)
+            if self.path == "/api/diadoc/connect":
+                diadoc_secret("client-secret", client_secret)
+            write_diadoc_status(client_id, "connected", organizations=organizations)
+            self.send_json(HTTPStatus.OK, {"ok": True, "organizations": organizations})
+        except urllib.error.HTTPError as error:
+            message = f"Диадок вернул HTTP {error.code}. Проверьте ключ и права API."
+            if "client_id" in locals():
+                write_diadoc_status(client_id, "error", message)
+            self.send_json(HTTPStatus.BAD_GATEWAY, {"error": message})
+        except (urllib.error.URLError, TimeoutError):
+            message = "Нет связи с Диадоком. Повторите попытку позже."
+            if "client_id" in locals():
+                write_diadoc_status(client_id, "error", message)
+            self.send_json(HTTPStatus.BAD_GATEWAY, {"error": message})
+        except (ValueError, json.JSONDecodeError) as error:
+            self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
+        except Exception:
+            self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "Не удалось проверить Диадок."})
 
     def handle_sbis(self) -> None:
         origin = self.headers.get("Origin", "")
