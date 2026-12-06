@@ -2,6 +2,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebas
 import {
   getAuth, onAuthStateChanged, sendSignInLinkToEmail,
   isSignInWithEmailLink, signInWithEmailLink, signOut,
+  signInWithEmailAndPassword, sendPasswordResetEmail,
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 
 // Web configuration is public. Credentials for integrations stay on the gateway.
@@ -45,6 +46,8 @@ function authFailure(error) {
     "auth/app-not-authorized": "Это приложение не разрешено в проекте Firebase.",
     "auth/invalid-api-key": "Ключ подключения приложения к Firebase неверный.",
     "auth/invalid-email": "Проверьте адрес электронной почты.",
+    "auth/invalid-credential": "Неверная почта или пароль. Если пароль ещё не создан, нажмите «Задать пароль».",
+    "auth/wrong-password": "Неверный пароль. Используйте «Задать пароль» для нового входа.",
     "auth/invalid-action-code": "Ссылка недействительна или уже использована. Запросите новое письмо.",
     "auth/expired-action-code": "Срок действия ссылки истёк. Запросите новое письмо.",
     "auth/user-disabled": "Этот аккаунт отключён в Firebase Authentication.",
@@ -93,6 +96,8 @@ async function email(address) {
 window.NeilaAuth = {
   email,
   sendSignInLink: email,
+  password: async (address, password) => { try { await signInWithEmailAndPassword(auth, normalize(address), password); notify(); } catch (error) { authFailure(error); } },
+  resetPassword: async address => { try { await sendPasswordResetEmail(auth, normalize(address)); notify("", "Письмо для установки пароля отправлено. Проверьте почту."); } catch (error) { authFailure(error); } },
   signOut: () => signOut(auth),
 };
 window.dispatchEvent(new Event("opora-auth-ready"));
