@@ -89,8 +89,19 @@ def check_diadoc(client_id: str, client_secret: str, refresh_token: str) -> list
                                    "client_secret": client_secret, "refresh_token": refresh_token}).encode()
     request = urllib.request.Request("https://identity.kontur.ru/connect/token", data=data,
                                      headers={"Content-Type": "application/x-www-form-urlencoded"}, method="POST")
-    with urllib.request.urlopen(request, timeout=20) as response:
-        token = json.load(response)
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            token = json.load(response)
+    except urllib.error.HTTPError as error:
+        try:
+            reason = json.loads(error.read(4096)).get("error", "")
+        except (ValueError, UnicodeDecodeError):
+            reason = ""
+        if reason == "invalid_client":
+            raise ValueError("Диадок отклонил Client ID или API-ключ приложения. Сверьте их в Кабинете интегратора.") from None
+        if reason == "invalid_grant":
+            raise ValueError("Диадок отклонил Refresh Token. Выпустите новый токен для этого приложения и пользователя.") from None
+        raise ValueError(f"Не удалось получить токен Диадока (HTTP {error.code}, {reason or 'ошибка авторизации'}).") from None
     access_token = token.get("access_token")
     rotated = token.get("refresh_token")
     if not access_token or not rotated:
@@ -99,8 +110,11 @@ def check_diadoc(client_id: str, client_secret: str, refresh_token: str) -> list
     diadoc_secret("refresh-token", rotated)
     request = urllib.request.Request("https://diadoc-api.kontur.ru/GetMyOrganizations",
                                      headers={"Authorization": f"Bearer {access_token}", "Accept": "application/json"})
-    with urllib.request.urlopen(request, timeout=20) as response:
-        result = json.load(response)
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            result = json.load(response)
+    except urllib.error.HTTPError as error:
+        raise ValueError(f"Авторизация прошла, но Диадок отклонил чтение организаций (HTTP {error.code}). Проверьте право Diadoc.PublicAPI и доступ пользователя к ящику.") from None
     entries = result.get("Organizations", []) if isinstance(result, dict) else result
     return [{"name": str(item.get("FullName") or item.get("ShortName") or item.get("Name") or "Организация"),
              "boxId": str(item.get("Boxes", [{}])[0].get("BoxId", "")) if item.get("Boxes") else ""}
