@@ -23,6 +23,33 @@ let authMessage = "";
 let authEmail = "";
 let authSending = false;
 let connectionState = {saved: false, status: "not_checked"};
+let sbisState = {status: "not_checked", keysSaved: false};
+
+function showSbisStatus() {
+  const checked = sbisState.checkedAt ? new Date(sbisState.checkedAt).toLocaleString("ru-RU") : "ещё не проверялось";
+  const fresh = sbisState.checkedAt && Date.now() - new Date(sbisState.checkedAt).getTime() < 2 * 3600000;
+  const label = !sbisState.keysSaved ? "Не подключён" : sbisState.status === "error" ? "Ошибка подключения" : sbisState.status === "connected" && fresh ? "Подключён" : "Требует проверки";
+  const tone = label === "Подключён" ? "connected" : label === "Ошибка подключения" ? "error" : "pending";
+  const card = document.querySelector("#sbis-status-card");
+  if (card) {
+    card.className = `sbis-status-card ${tone}`;
+    card.querySelector("#sbis-status-label").textContent = label;
+    card.querySelector("#sbis-status-time").textContent = `Последняя проверка: ${checked}`;
+    card.querySelector("#sbis-status-detail").textContent = sbisState.error || (label === "Подключён" ? "Авторизация и чтение документов работают." : "Нажмите «Проверить статус» для новой проверки.");
+    card.querySelector("#sbis-check-status").disabled = !sbisState.keysSaved;
+  }
+  const row = document.querySelector('.integration-service[href="#connections-sbis"] .integration-service-status');
+  if (row) row.textContent = label;
+}
+
+async function refreshSbisStatus() {
+  try {
+    const response = await fetch("/api/sbis/status", {cache:"no-store"});
+    if (!response.ok) throw new Error();
+    sbisState = await response.json();
+  } catch { sbisState = {status:"error", keysSaved:false, error:"Локальный сервис недоступен."}; }
+  showSbisStatus();
+}
 let tasks = [];
 let taskRecipient = "";
 let voiceRecorder = null;
@@ -718,6 +745,10 @@ function render() {
   screen.innerHTML = page === "settings" ? settingsOverviewPage() : page === "bank" || page === "neila-bank" ? bankPage("51") : page === "neila-cash" ? bankPage("50") : page === "analytics" || page === "neila-control" ? analyticsPage() : page === "approvals" ? approvalsPage() : page === "neila-tasks" ? neilaTasksPage() : page === "neila-archive" ? neilaArchivePage() : page === "neila-history" ? neilaHistoryPage() : page === "neila" ? neilaHub() : page === "connections" ? connectionsPage() : page === "connections-1c" ? oneCConnectionPage() : page === "connections-sbis" ? edoConnectorPage("СБИС") : page === "connections-diadoc" ? edoConnectorPage("Диадок") : page === "connections-telegram" ? "<section class=\"integration-hub\"><h1>Telegram</h1><p>Для личного чата с агентами нужен Telegram-бот и серверный обработчик. Секрет бота не хранится в браузере.</p><a href=\"https://t.me/BotFather\" target=\"_blank\" rel=\"noopener\">Открыть BotFather ↗</a><p><a href=\"#connections\">← Ко всем интеграциям</a></p></section>" : page === "regulations" ? regulationsPage() : page === "projects" ? projectsPage() : ["marta","lev","rita"].includes(page) ? agentWorkspaceChat(({marta:"Док",lev:"ЗУП",rita:"Тэкс"})[page]) : nonBank(page);
   renderAccount();
   if (page === "connections-sbis" && ["localhost","127.0.0.1"].includes(location.hostname)) {
+    document.querySelector(".edo-integration-page>header")?.insertAdjacentHTML("afterend", '<section id="sbis-status-card" class="sbis-status-card pending"><span class="sbis-status-dot" aria-hidden="true"></span><div><h2 id="sbis-status-label">Проверяем статус…</h2><p id="sbis-status-time"></p><p id="sbis-status-detail"></p></div><button type="button" class="secondary" id="sbis-check-status">Проверить статус</button></section>');
+  }
+  if (["connections", "connections-sbis"].includes(page) && ["localhost","127.0.0.1"].includes(location.hostname)) refreshSbisStatus();
+  if (page === "connections-sbis" && ["localhost","127.0.0.1"].includes(location.hostname)) {
     fetch("/api/sbis/status", {cache:"no-store"}).then(r=>r.json()).then(state=>{
       const form=document.querySelector("#sbis-form");
       if (!form) return;
@@ -741,6 +772,7 @@ screen.addEventListener("submit", async event => {
       if(!response.ok) throw new Error(result.error || "Не удалось подключить СБИС.");
       form.elements.appSecret.value=""; form.elements.serviceKey.value="";
       line.textContent="СБИС подключён. Ключи сохранены в Связке ключей Mac. Теперь можно прочитать список документов.";
+      await refreshSbisStatus();
     } catch(error) { line.textContent=error.message; }
     button.disabled=false; return;
   }
@@ -954,6 +986,16 @@ async function toggleVoiceRecording() {
 screen.addEventListener("click", event => {
   const button = event.target.closest("button");
   if (!button) return;
+  if (button.id === "sbis-check-status") {
+    button.disabled = true;
+    const detail = document.querySelector("#sbis-status-detail");
+    if (detail) detail.textContent = "Проверяем авторизацию и чтение документов…";
+    fetch("/api/sbis/check", {method:"POST", headers:{"Content-Type":"application/json"}, body:"{}"})
+      .then(async response => { const result=await response.json(); if(!response.ok) throw new Error(result.error || "Проверка не прошла."); })
+      .catch(error => { const line=document.querySelector("#sbis-feedback"); if(line) line.textContent=error.message; })
+      .finally(async () => { await refreshSbisStatus(); button.disabled=false; });
+    return;
+  }
   if (button.id === "sbis-load-documents") {
     const target=document.querySelector("#sbis-documents");
     button.disabled=true; target.textContent="Читаем документы СБИС…";
