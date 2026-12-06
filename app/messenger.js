@@ -162,6 +162,10 @@
     const shell = screen.querySelector(".messenger");
     document.body.classList.toggle("messenger-subpage", isServicePage);
     document.body.classList.toggle("messenger-mode", Boolean(shell) || isServicePage);
+    if (shell && isDetailPage) {
+      shell.querySelector(".chat-list")?.remove();
+      return;
+    }
     if (shell) {
       shell.classList.toggle("director-chat", selected === "Зам");
       shell.classList.toggle("agent-chat", Boolean(selected && !["Зам","Команда"].includes(selected)));
