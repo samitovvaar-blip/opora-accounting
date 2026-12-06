@@ -24,6 +24,29 @@ let authEmail = "";
 let authSending = false;
 let connectionState = {saved: false, status: "not_checked"};
 let sbisState = {status: "not_checked", keysSaved: false};
+let diadocState = {status: "not_checked", keysSaved: false};
+
+async function refreshDiadocStatus() {
+  try {
+    const response = await fetch("/api/diadoc/status", {cache:"no-store"});
+    if (!response.ok) throw new Error();
+    diadocState = await response.json();
+  } catch { diadocState = {status:"error", keysSaved:false, error:"Локальный сервис недоступен."}; }
+  const fresh = diadocState.checkedAt && Date.now() - new Date(diadocState.checkedAt).getTime() < 2 * 3600000;
+  const label = !diadocState.keysSaved ? "Не подключён" : diadocState.status === "error" ? "Ошибка подключения" : diadocState.status === "connected" && fresh ? "Подключён" : "Требует проверки";
+  const card = document.querySelector("#diadoc-status-card");
+  if (card) {
+    card.className = `sbis-status-card ${label === "Подключён" ? "connected" : label === "Ошибка подключения" ? "error" : "pending"}`;
+    card.querySelector("#diadoc-status-label").textContent = label;
+    card.querySelector("#diadoc-status-time").textContent = diadocState.checkedAt ? `Последняя проверка: ${new Date(diadocState.checkedAt).toLocaleString("ru-RU")}` : "Ещё не проверялось";
+    card.querySelector("#diadoc-status-detail").textContent = diadocState.error || (label === "Подключён" ? "Авторизация и доступ к организациям работают." : "Для подключения нужны ключи API Диадока.");
+    card.querySelector("#diadoc-check-status").disabled = !diadocState.keysSaved;
+  }
+  const row = document.querySelector('.integration-service[href="#connections-diadoc"] .integration-service-status');
+  if (row) row.textContent = label;
+  const list = document.querySelector("#diadoc-organizations");
+  if (list) list.textContent = (diadocState.organizations || []).map(x => x.name).join(" · ") || "Организации пока не получены.";
+}
 
 function showSbisStatus() {
   const checked = sbisState.checkedAt ? new Date(sbisState.checkedAt).toLocaleString("ru-RU") : "ещё не проверялось";
@@ -526,11 +549,8 @@ function edoConnectorPage(provider) {
     const local=["localhost","127.0.0.1"].includes(location.hostname);
     return `<section class="edo-integration-page"><a class="integration-back" href="#connections">← Все интеграции</a><header><span class="integration-service-icon">С</span><div><h1>СБИС</h1><p>Документы для агента Док</p></div></header>${local ? `<div class="edo-connection-layout"><form id="sbis-form" class="edo-status-card"><h2>Подключение СБИС</h2><p>Создайте приложение с сервисной авторизацией в кабинете Saby. Ключи сохраняются только в Связке ключей этого Mac.</p><label>ID приложения<input name="clientId" autocomplete="off" required placeholder="app_client_id"></label><label>Защищённый ключ<input name="appSecret" type="password" autocomplete="new-password" placeholder="app_secret"></label><label>Сервисный ключ<input name="serviceKey" type="password" autocomplete="new-password" placeholder="secret_key"></label><button type="submit" class="button">Подключить и проверить</button><p id="sbis-feedback" role="status">Проверяем сохранённое подключение…</p></form><article class="edo-next-steps"><h2>Как получить ключи</h2><ol><li>В СБИС откройте настройки интеграции и добавьте приложение.</li><li>Включите сервисную авторизацию и права на чтение API ЭДО.</li><li>Скопируйте три параметра в форму слева.</li></ol><a href="https://saby.ru/help/integration/api/auth/service" target="_blank" rel="noopener">Инструкция СБИС ↗</a></article></div><section class="edo-journal"><div class="heading"><h2>Документы СБИС</h2><button type="button" class="secondary" id="sbis-load-documents">Обновить список</button></div><p>Только чтение: поступления, реализации, счета и акты сверки.</p><div id="sbis-documents" class="empty-state">Сначала подключите СБИС.</div></section>` : `<article class="edo-status-card"><h2>Подключение в локальной версии</h2><p>Введите ключи СБИС только в локальном рабочем месте на вашем компьютере.</p><a class="button" href="http://localhost:8787/#connections-sbis" target="_blank" rel="noopener noreferrer">Открыть локальную версию</a></article>`}</section>`;
   }
-  const intro=isSbis ? "Обмен документами через сервис СБИС" : "Обмен документами через Контур.Диадок";
-  const steps=isSbis
-    ? ["Выбрать организацию и направление обмена", "Настроить защищённый серверный шлюз СБИС и хранение ключа доступа", "Проверить входящие и исходящие документы на тестовом периоде"]
-    : ["Выбрать организацию и ящик Диадока", "Настроить серверный шлюз и безопасное хранение сертификата или токена", "Проверить входящие и исходящие документы на тестовом периоде"];
-  return "<section class=\"edo-integration-page\"><a class=\"integration-back\" href=\"#connections\">← Все интеграции</a><header><span class=\"integration-service-icon\">"+(isSbis?"С":"Д")+"</span><div><h1>"+escapeHtml(provider)+"</h1><p>"+intro+"</p></div></header><div class=\"edo-connection-layout\"><article class=\"edo-status-card\"><div class=\"edo-status-heading\"><span class=\"integration-state-dot\"></span><div><h2>Подключение не настроено</h2><p>Обмен документами пока не запускается</p></div></div><p>После настройки защищённого серверного шлюза здесь появятся статус, организация и результат последней проверки.</p><button type=\"button\" class=\"secondary\" disabled>Проверить подключение</button><small>Проверка станет доступна после настройки шлюза.</small></article><article class=\"edo-next-steps\"><h2>Этапы подключения</h2><ol>"+steps.map(step=>"<li>"+escapeHtml(step)+"</li>").join("")+"</ol><p>Первый этап — только чтение документов. Создание и отправка появятся после отдельного согласования.</p></article></div><section class=\"edo-journal\"><div class=\"heading\"><h2>История обмена</h2><span>"+escapeHtml(provider)+"</span></div><p class=\"empty-state\">Событий пока нет. После подключения здесь появятся проверки, документы и ошибки обмена.</p></section></section>";
+  const local=["localhost","127.0.0.1"].includes(location.hostname);
+  return `<section class="edo-integration-page"><a class="integration-back" href="#connections">← Все интеграции</a><header><span class="integration-service-icon">Д</span><div><h1>Диадок</h1><p>Документы для агента Док</p></div></header>${local ? `<section id="diadoc-status-card" class="sbis-status-card pending"><span class="sbis-status-dot" aria-hidden="true"></span><div><h2 id="diadoc-status-label">Проверяем статус…</h2><p id="diadoc-status-time"></p><p id="diadoc-status-detail"></p></div><button type="button" class="secondary" id="diadoc-check-status">Проверить статус</button></section><div class="edo-connection-layout"><form id="diadoc-form" class="edo-status-card"><h2>Подключение Диадока</h2><p>Ключи сохраняются только в Связке ключей этого Mac. Проверка получает список доступных организаций.</p><label>Client ID<input name="clientId" autocomplete="off" required placeholder="ID приложения"></label><label>API-ключ (Client Secret)<input name="clientSecret" type="password" autocomplete="new-password" placeholder="Ключ приложения"></label><label>Refresh Token<input name="refreshToken" type="password" autocomplete="new-password" placeholder="Токен доступа к Диадоку"></label><button type="submit" class="button">Подключить и проверить</button><p id="diadoc-feedback" role="status">Введите ключи из Кабинета интегратора.</p></form><article class="edo-next-steps"><h2>Как получить доступ</h2><ol><li>Подайте заявку на API Диадока и получите доступ к Кабинету интегратора.</li><li>Создайте приложение, выпустите API-ключ.</li><li>В разделе «Выпуск токенов» получите Refresh Token с правом Diadoc.PublicAPI для нужного пользователя.</li></ol><a href="https://integrations.kontur.ru/" target="_blank" rel="noopener">Кабинет интегратора ↗</a><br><a href="https://developer.kontur.ru/doc/diadoc-api/howtostart/integration" target="_blank" rel="noopener">Инструкция Контура ↗</a></article></div><section class="edo-journal"><div class="heading"><h2>Доступные организации</h2></div><div id="diadoc-organizations" class="empty-state">Подключение пока не проверено.</div></section>` : `<article class="edo-status-card"><h2>Подключение в локальной версии</h2><p>Введите ключи Диадока только на своём компьютере.</p><a class="button" href="http://localhost:8787/#connections-diadoc" target="_blank" rel="noopener noreferrer">Открыть локальную версию</a></article>`}</section>`;
 }
 
 function oneCConnectionPage() {
@@ -748,6 +768,12 @@ function render() {
     document.querySelector(".edo-integration-page>header")?.insertAdjacentHTML("afterend", '<section id="sbis-status-card" class="sbis-status-card pending"><span class="sbis-status-dot" aria-hidden="true"></span><div><h2 id="sbis-status-label">Проверяем статус…</h2><p id="sbis-status-time"></p><p id="sbis-status-detail"></p></div><button type="button" class="secondary" id="sbis-check-status">Проверить статус</button></section>');
   }
   if (["connections", "connections-sbis"].includes(page) && ["localhost","127.0.0.1"].includes(location.hostname)) refreshSbisStatus();
+  if (["connections", "connections-diadoc"].includes(page) && ["localhost","127.0.0.1"].includes(location.hostname)) {
+    refreshDiadocStatus().then(() => {
+      const form = document.querySelector("#diadoc-form");
+      if (form && diadocState.clientId) form.elements.clientId.value = diadocState.clientId;
+    });
+  }
   if (page === "connections-sbis" && ["localhost","127.0.0.1"].includes(location.hostname)) {
     fetch("/api/sbis/status", {cache:"no-store"}).then(r=>r.json()).then(state=>{
       const form=document.querySelector("#sbis-form");
@@ -759,6 +785,21 @@ function render() {
 }
 
 screen.addEventListener("submit", async event => {
+  if (event.target.id === "diadoc-form") {
+    event.preventDefault();
+    const form = event.target, line = form.querySelector("#diadoc-feedback"), button = form.querySelector('button[type="submit"]');
+    button.disabled = true; line.textContent = "Проверяем доступ к Диадоку…";
+    try {
+      const payload = Object.fromEntries(new FormData(form));
+      const response = await fetch("/api/diadoc/connect", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload)});
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Не удалось подключить Диадок.");
+      form.elements.clientSecret.value = ""; form.elements.refreshToken.value = "";
+      line.textContent = "Диадок подключён. Ключи сохранены в Связке ключей Mac.";
+      await refreshDiadocStatus();
+    } catch (error) { line.textContent = error.message; }
+    button.disabled = false; return;
+  }
   if (event.target.id === "sbis-form") {
     event.preventDefault();
     const form=event.target;
@@ -984,6 +1025,15 @@ async function toggleVoiceRecording() {
 }
 
 screen.addEventListener("click", event => {
+  if (event.target.closest("#diadoc-check-status")) {
+    const button = event.target.closest("#diadoc-check-status");
+    button.disabled = true;
+    fetch("/api/diadoc/check", {method:"POST", headers:{"Content-Type":"application/json"}, body:"{}"})
+      .then(async response => { const result = await response.json(); if (!response.ok) throw new Error(result.error); return refreshDiadocStatus(); })
+      .catch(error => { const line = document.querySelector("#diadoc-feedback"); if (line) line.textContent = error.message; refreshDiadocStatus(); })
+      .finally(() => { button.disabled = false; });
+    return;
+  }
   const button = event.target.closest("button");
   if (!button) return;
   if (button.id === "sbis-check-status") {
