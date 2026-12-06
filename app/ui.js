@@ -187,6 +187,16 @@ function renderAuthGate() {
   if (signedInUser) { gate.hidden = true; gate.innerHTML = ""; return; }
   gate.hidden = false;
   const order = ["Зам", "Кэш", "Док", "ЗУП", "Тэкс", "Нейла"];
+  if (location.protocol === "file:") {
+    gate.innerHTML = '<section class="auth-card">'
+      + '<div class="auth-agents" aria-label="ИИ-агенты">' + order.map((name,index)=>agentAvatar(name,"auth-agent auth-agent-"+(index+1))).join("") + '</div>'
+      + '<h1>Бухгалтерия AI</h1>'
+      + '<p class="auth-message">Вы открыли файл на компьютере. Вход по почте работает по адресу приложения.</p>'
+      + '<a class="auth-enter auth-link" href="https://samitovvaar-blip.github.io/opora-accounting/">Открыть приложение</a>'
+      + '<a class="auth-local-link" href="http://localhost:8787/">Открыть локальную версию</a>'
+      + '</section>';
+    return;
+  }
   gate.innerHTML = [
     '<section class="auth-card">',
     '<div class="auth-agents" aria-label="ИИ-агенты">' + order.map((name,index)=>agentAvatar(name,"auth-agent auth-agent-"+(index+1))).join("") + '</div>',
