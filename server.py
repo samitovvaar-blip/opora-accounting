@@ -4,8 +4,10 @@
 from __future__ import annotations
 
 import base64
+import imaplib
 import ipaddress
 import json
+import re
 import os
 import shutil
 import socket
@@ -37,6 +39,8 @@ SBIS_FILE = SETTINGS_DIR / "sbis.json"
 SBIS_KEYCHAIN_SERVICE = "OPORA Бухгалтерия · СБИС"
 DIADOC_FILE = SETTINGS_DIR / "diadoc.json"
 DIADOC_KEYCHAIN_SERVICE = "OPORA Бухгалтерия · Диадок"
+MAIL_FILE = SETTINGS_DIR / "mail.json"
+MAIL_KEYCHAIN_SERVICE = "OPORA Бухгалтерия · Почта"
 SBIS_TYPES = {"ДокОтгрВх", "ДокОтгрИсх", "СчетВх", "СчетИсх", "АктСверкиДок"}
 
 
@@ -52,6 +56,65 @@ def diadoc_settings() -> dict[str, object]:
         return json.loads(DIADOC_FILE.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return {}
+
+
+def mail_settings() -> dict[str, object]:
+    try:
+        value = json.loads(MAIL_FILE.read_text(encoding="utf-8"))
+        return value if isinstance(value, dict) else {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def mail_project_id(raw: object) -> str:
+    value = str(raw or "")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", value):
+        raise ValueError("Выберите проект клиента.")
+    return value
+
+
+def mail_secret(project_id: str, value: str = "") -> str:
+    if not shutil.which("security"):
+        raise ValueError("Для почты нужна Связка ключей macOS.")
+    command = (["security", "add-generic-password", "-U", "-s", MAIL_KEYCHAIN_SERVICE,
+                "-a", project_id, "-w", value] if value else
+               ["security", "find-generic-password", "-w", "-s", MAIL_KEYCHAIN_SERVICE, "-a", project_id])
+    result = subprocess.run(command, capture_output=True, text=True, check=False)
+    if value and result.returncode:
+        raise ValueError("Не удалось сохранить пароль приложения в Связке ключей.")
+    return value if value else (result.stdout.rstrip("\n") if result.returncode == 0 else "")
+
+
+def mail_status(project_id: str) -> dict[str, object]:
+    settings = mail_settings().get(project_id, {})
+    return {"projectId": project_id, "provider": settings.get("provider", ""),
+            "address": settings.get("address", ""), "status": settings.get("status", "not_checked"),
+            "checkedAt": settings.get("checkedAt", ""), "error": settings.get("error", ""),
+            "passwordSaved": bool(mail_secret(project_id))}
+
+
+def write_mail_status(project_id: str, provider: str, address: str, status: str, error: str = "") -> None:
+    settings = mail_settings()
+    settings[project_id] = {"provider": provider, "address": address, "status": status,
+                            "checkedAt": datetime.now(timezone.utc).isoformat(), "error": error}
+    SETTINGS_DIR.mkdir(parents=True, exist_ok=True)
+    temp = MAIL_FILE.with_suffix(".tmp")
+    temp.write_text(json.dumps(settings, ensure_ascii=False), encoding="utf-8")
+    os.chmod(temp, 0o600)
+    temp.replace(MAIL_FILE)
+
+
+def check_mail(provider: str, address: str, password: str) -> None:
+    hosts = {"yandex": "imap.yandex.ru", "gmail": "imap.gmail.com"}
+    if provider not in hosts or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", address):
+        raise ValueError("Выберите Яндекс или Gmail и укажите адрес почты.")
+    if not password:
+        raise ValueError("Введите пароль приложения почты.")
+    with imaplib.IMAP4_SSL(hosts[provider], 993, timeout=20) as mailbox:
+        mailbox.login(address, password)
+        status, _ = mailbox.select("INBOX", readonly=True)
+        if status != "OK":
+            raise ValueError("Папка входящих писем недоступна.")
 
 
 def diadoc_secret(account: str, value: str = "") -> str:
@@ -509,6 +572,13 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self) -> None:
+        if self.path.startswith("/api/mail/status?"):
+            try:
+                project_id = mail_project_id(urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("projectId", [""])[0])
+                self.send_json(HTTPStatus.OK, mail_status(project_id))
+            except ValueError as error:
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
+            return
         if self.path == "/api/diadoc/status":
             self.send_json(HTTPStatus.OK, diadoc_status())
             return
@@ -525,7 +595,7 @@ class Handler(SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_POST(self) -> None:
-        if self.path not in {"/api/1c/test", "/api/1c/bank-preview", "/api/1c/monthly-preview", "/api/1c/reconcile", "/api/1c/accounting-schema", "/api/1c/cash-audit", "/api/sbis/connect", "/api/sbis/check", "/api/sbis/documents", "/api/diadoc/connect", "/api/diadoc/check"}:
+        if self.path not in {"/api/1c/test", "/api/1c/bank-preview", "/api/1c/monthly-preview", "/api/1c/reconcile", "/api/1c/accounting-schema", "/api/1c/cash-audit", "/api/sbis/connect", "/api/sbis/check", "/api/sbis/documents", "/api/diadoc/connect", "/api/diadoc/check", "/api/mail/connect", "/api/mail/check"}:
             self.send_json(HTTPStatus.NOT_FOUND, {"error": "Маршрут не найден."})
             return
         if self.path.startswith("/api/sbis/"):
@@ -533,6 +603,9 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if self.path.startswith("/api/diadoc/"):
             self.handle_diadoc()
+            return
+        if self.path.startswith("/api/mail/"):
+            self.handle_mail()
             return
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -615,6 +688,39 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
         except Exception:
             self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "Не удалось проверить подключение."})
+
+    def handle_mail(self) -> None:
+        origin = self.headers.get("Origin", "")
+        if origin and urllib.parse.urlsplit(origin).hostname not in {"localhost", "127.0.0.1"}:
+            self.send_json(HTTPStatus.FORBIDDEN, {"error": "Откройте локальное рабочее место."})
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if length <= 0 or length > MAX_BODY:
+                raise ValueError("Некорректный размер запроса.")
+            payload = json.loads(self.rfile.read(length))
+            project_id = mail_project_id(payload.get("projectId"))
+            settings = mail_settings().get(project_id, {})
+            provider = str(payload.get("provider") or settings.get("provider") or "")
+            address = str(payload.get("address") or settings.get("address") or "").strip().lower()
+            password = str(payload.get("appPassword") or mail_secret(project_id))
+            check_mail(provider, address, password)
+            if self.path == "/api/mail/connect":
+                mail_secret(project_id, password)
+            write_mail_status(project_id, provider, address, "connected")
+            self.send_json(HTTPStatus.OK, {"ok": True, "status": "connected"})
+        except (imaplib.IMAP4.error, UnicodeError):
+            message = "Почта отклонила вход. Проверьте адрес, пароль приложения и доступ IMAP."
+            if "project_id" in locals():
+                write_mail_status(project_id, provider, address, "error", message)
+            self.send_json(HTTPStatus.BAD_GATEWAY, {"error": message})
+        except (OSError, TimeoutError):
+            message = "Нет связи с почтовым сервером."
+            if "project_id" in locals():
+                write_mail_status(project_id, provider, address, "error", message)
+            self.send_json(HTTPStatus.BAD_GATEWAY, {"error": message})
+        except (ValueError, json.JSONDecodeError) as error:
+            self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
 
     def handle_diadoc(self) -> None:
         origin = self.headers.get("Origin", "")
