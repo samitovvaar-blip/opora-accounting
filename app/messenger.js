@@ -9,11 +9,11 @@
   const selectedClient = () => { try { const list=JSON.parse(localStorage.getItem(clientProjectsKey)||"[]"); return list.find(item=>item.id===localStorage.getItem(selectedClientKey)) || null; } catch { return null; } };
   const agentRoutes = {"Кэш":"neila","Нейла":"finance","Док":"marta","ЗУП":"lev","Тэкс":"rita"};
   const agents = [
-    ["Кэш", "Банк, касса и деньги", "#neila"],
-    ["Нейла", "Управленческий учёт", "#finance"],
-    ["Док", "Первичные документы", "#marta"],
-    ["ЗУП", "Зарплата и кадры", "#lev"],
-    ["Тэкс", "Налоги и отчётность", "#rita"],
+    ["Кэш", "Деньги · субагент Зама", "#neila"],
+    ["Нейла", "Финансист · субагент Зама", "#finance"],
+    ["Док", "Документы · субагент Зама", "#marta"],
+    ["ЗУП", "Зарплата · субагент Зама", "#lev"],
+    ["Тэкс", "Налоги · субагент Зама", "#rita"],
   ];
   const escape = value => String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
   let currentChatFilter = "all";
@@ -69,13 +69,13 @@
     const allowedAgents = clientMode ? (client?.agents || []) : null;
     currentChatFolder = clientMode ? (selected === "Нейла" ? "Команда" : "Бухгалтерия") : "Команда";
     const groups = clientMode ? [
-      {title:"Команда", rows: allowedAgents.includes("Нейла") ? [{name:"Нейла",label:"Нейла",role:"Управленческий учёт",href:"#finance",kind:"primary"}] : []},
+      {title:"Команда", rows: allowedAgents.includes("Нейла") ? [{name:"Нейла",label:"Нейла",role:"Финансист · субагент Зама",href:"#finance",kind:"primary"}] : []},
       {title:"Бухгалтерия", rows: agents.filter(([name]) => name !== "Нейла" && allowedAgents.includes(name)).map(([name, role, href]) => ({name,label:name,role,href,kind:"accounting"}))}
     ] : [
       {title:"Команда", rows:[
         {name:"Команда", label:"Общий чат", role:"Общий чат", href:"#team-chat", kind:"common", avatar:"Зам"},
-        {name:"Зам", label:"Зам", role:"Руководитель бухгалтерии", href:"#home", kind:"primary"},
-        {name:"Нейла", label:"Нейла", role:"Управленческий учёт", href:"#finance", kind:"primary"},
+        {name:"Зам", label:"Зам", role:"Бухгалтер · руководитель команды", href:"#home", kind:"primary"},
+        {name:"Нейла", label:"Нейла", role:"Финансист · субагент Зама", href:"#finance", kind:"primary"},
       ]},
       {title:"Бухгалтерия", rows:agents.filter(([name]) => name !== "Нейла").map(([name, role, href]) => ({name, label:name, role, href, kind:"accounting"}))}
     ];
