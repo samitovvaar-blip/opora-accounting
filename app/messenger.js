@@ -71,11 +71,13 @@
     currentChatFolder = "Команда";
     const groups = [{title:"Команда", rows: clientMode ? [
       {name:"Зам",label:"Зам",role:"Бухгалтер · навыки команды",href:"#home",kind:"primary"},
-      ...(allowedAgents.includes("Нейла") ? [{name:"Нейла",label:"Нейла",role:"Финансист · субагент Зама",href:"#finance",kind:"primary"}] : [])
+      ...(allowedAgents.includes("Нейла") ? [{name:"Нейла",label:"Нейла",role:"Финансист · субагент Зама",href:"#finance",kind:"primary"}] : []),
+      {name:"Поддержка",label:"Поддержка",role:"Вопросы и предложения",href:"#support",kind:"support"}
     ] : [
       {name:"Команда",label:"Общий чат",role:"Общий чат",href:"#team-chat",kind:"common",avatar:"Зам"},
       {name:"Зам",label:"Зам",role:"Бухгалтер · навыки команды",href:"#home",kind:"primary"},
-      {name:"Нейла",label:"Нейла",role:"Финансист · субагент Зама",href:"#finance",kind:"primary"}
+      {name:"Нейла",label:"Нейла",role:"Финансист · субагент Зама",href:"#finance",kind:"primary"},
+      {name:"Поддержка",label:"Поддержка",role:"Вопросы и предложения",href:"#support",kind:"support"}
     ]}];
 
     const list = document.createElement("aside");
@@ -83,9 +85,9 @@
     list.setAttribute("aria-label", "Список чатов");
     const groupsHTML = groups.map(group => `<section class="chat-group" data-chat-folder="${escape(group.title)}"><h2 class="chat-group-title">${escape(group.title)}</h2>${group.rows.map(row => {
       const source = navItems.find(a => a.dataset.agent === (row.avatar || row.name));
-      const avatar = row.name === "Команда" ? `<span class="common-chat-icon" aria-hidden="true"><span class="mark spiral"><i></i><i></i><i></i></span></span>` : source?.querySelector(".agent-avatar")?.outerHTML || `<span class="agent-avatar list-avatar"><span>${escape(row.label.slice(0,1))}</span></span>`;
-      const enabled = clientMode ? row.name === "Зам" || allowedAgents.includes(row.name) : ["Команда","Зам"].includes(row.name) || project.agents.includes(row.name);
-      const status = row.name === "Команда" ? "Общий чат и важные события" : row.name !== "Зам" && !enabled ? "Не включён в проект" : source?.querySelector(".nav-status")?.textContent || (row.name === "Зам" ? "Обзор команды" : "Почти готово");
+      const avatar = row.name === "Команда" ? `<span class="common-chat-icon" aria-hidden="true"><span class="mark spiral"><i></i><i></i><i></i></span></span>` : row.name === "Поддержка" ? '<span class="support-chat-list-icon" aria-hidden="true">?</span>' : source?.querySelector(".agent-avatar")?.outerHTML || `<span class="agent-avatar list-avatar"><span>${escape(row.label.slice(0,1))}</span></span>`;
+      const enabled = row.name === "Поддержка" || (clientMode ? row.name === "Зам" || allowedAgents.includes(row.name) : ["Команда","Зам"].includes(row.name) || project.agents.includes(row.name));
+      const status = row.name === "Поддержка" ? "Обращения сохраняются на устройстве" : row.name === "Команда" ? "Общий чат и важные события" : row.name !== "Зам" && !enabled ? "Не включён в проект" : source?.querySelector(".nav-status")?.textContent || (row.name === "Зам" ? "Обзор команды" : "Почти готово");
       return `<a class="chat-list-row ${selected === row.name ? "selected" : ""} ${enabled ? "" : "not-in-project"}" data-chat-name="${escape(row.name)}" data-chat-kind="${row.kind}" href="${row.href}">${avatar}<span class="chat-list-copy"><strong>${escape(row.label)}</strong><small>${escape(row.role)}</small><span class="chat-preview">${escape(status)}</span></span><span class="chat-list-meta"><i class="status-dot ${row.name === "Зам" || enabled && /готов|работает/i.test(status) ? "ready" : "building"}" title="${escape(status)}"></i></span></a>`;
     }).join("")}</section>`).join("");
     list.innerHTML = `<header class="chat-list-head"><a class="brand" href="#home"><span class="mark spiral" aria-hidden="true"><i></i><i></i><i></i></span><span>ИИ<small>Бухгалтерия</small></span></a><div class="chat-head-actions"><div class="workspace-toggle" role="group" aria-label="Режим кабинета"><button type="button" data-view-mode="admin" aria-pressed="${!clientMode}">Админ</button><button type="button" data-view-mode="client" aria-pressed="${clientMode}">Клиент</button></div><button type="button" class="icon-button" data-menu-open aria-label="Открыть меню"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div></header><div class="chat-list-scroll">${groupsHTML}</div>`;
