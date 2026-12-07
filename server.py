@@ -41,6 +41,9 @@ DIADOC_FILE = SETTINGS_DIR / "diadoc.json"
 DIADOC_KEYCHAIN_SERVICE = "OPORA Бухгалтерия · Диадок"
 MAIL_FILE = SETTINGS_DIR / "mail.json"
 MAIL_KEYCHAIN_SERVICE = "OPORA Бухгалтерия · Почта"
+OPENAI_FILE = SETTINGS_DIR / "openai.json"
+OPENAI_KEYCHAIN_SERVICE = "OPORA Бухгалтерия · OpenAI"
+OPENAI_KEYCHAIN_ACCOUNT = "local-api-key"
 SBIS_TYPES = {"ДокОтгрВх", "ДокОтгрИсх", "СчетВх", "СчетИсх", "АктСверкиДок"}
 
 
@@ -64,6 +67,60 @@ def mail_settings() -> dict[str, object]:
         return value if isinstance(value, dict) else {}
     except (OSError, json.JSONDecodeError):
         return {}
+
+
+def openai_settings() -> dict[str, object]:
+    try:
+        value = json.loads(OPENAI_FILE.read_text(encoding="utf-8"))
+        return value if isinstance(value, dict) else {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def openai_secret(value: str = "") -> str:
+    if not shutil.which("security"):
+        raise ValueError("Для API-ключа нужна Связка ключей macOS.")
+    command = (["security", "add-generic-password", "-U", "-s", OPENAI_KEYCHAIN_SERVICE,
+                "-a", OPENAI_KEYCHAIN_ACCOUNT, "-w", value] if value else
+               ["security", "find-generic-password", "-w", "-s", OPENAI_KEYCHAIN_SERVICE,
+                "-a", OPENAI_KEYCHAIN_ACCOUNT])
+    result = subprocess.run(command, capture_output=True, text=True, check=False)
+    if value and result.returncode:
+        raise ValueError("Не удалось сохранить API-ключ в Связке ключей.")
+    return value if value else (result.stdout.rstrip("\n") if result.returncode == 0 else "")
+
+
+def openai_status() -> dict[str, object]:
+    settings = openai_settings()
+    return {"agentId": settings.get("agentId", ""), "agentName": settings.get("agentName", ""),
+            "model": settings.get("model", ""), "status": settings.get("status", "not_checked"),
+            "checkedAt": settings.get("checkedAt", ""), "error": settings.get("error", ""),
+            "keySaved": bool(openai_secret())}
+
+
+def write_openai_status(agent_id: str, agent_name: str, model: str, status: str, error: str = "") -> None:
+    SETTINGS_DIR.mkdir(parents=True, exist_ok=True)
+    temp = OPENAI_FILE.with_suffix(".tmp")
+    temp.write_text(json.dumps({"agentId": agent_id, "agentName": agent_name, "model": model,
+                                "status": status, "checkedAt": datetime.now(timezone.utc).isoformat(),
+                                "error": error}, ensure_ascii=False), encoding="utf-8")
+    os.chmod(temp, 0o600)
+    temp.replace(OPENAI_FILE)
+
+
+def check_openai_agent(agent_id: str, api_key: str) -> dict[str, object]:
+    if not re.fullmatch(r"agent_[A-Za-z0-9]{12,80}", agent_id):
+        raise ValueError("Укажите ID сохранённого агента Зама.")
+    if not api_key or not api_key.startswith("sk-"):
+        raise ValueError("Введите API-ключ OpenAI, созданный в том же проекте, что и Зам.")
+    request = urllib.request.Request(f"https://api.openai.com/v1/agents/{agent_id}",
+                                     headers={"Authorization": f"Bearer {api_key}",
+                                              "OpenAI-Beta": "agents=v1", "Accept": "application/json"})
+    with urllib.request.urlopen(request, timeout=20) as response:
+        result = json.load(response)
+    if result.get("id") != agent_id:
+        raise ValueError("OpenAI вернул другого агента. Проверьте проект и ID.")
+    return result
 
 
 def mail_project_id(raw: object) -> str:
@@ -572,6 +629,9 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self) -> None:
+        if self.path == "/api/openai/status":
+            self.send_json(HTTPStatus.OK, openai_status())
+            return
         if self.path.startswith("/api/mail/status?"):
             try:
                 project_id = mail_project_id(urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("projectId", [""])[0])
@@ -595,7 +655,7 @@ class Handler(SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_POST(self) -> None:
-        if self.path not in {"/api/1c/test", "/api/1c/bank-preview", "/api/1c/monthly-preview", "/api/1c/reconcile", "/api/1c/accounting-schema", "/api/1c/cash-audit", "/api/sbis/connect", "/api/sbis/check", "/api/sbis/documents", "/api/diadoc/connect", "/api/diadoc/check", "/api/mail/connect", "/api/mail/check"}:
+        if self.path not in {"/api/1c/test", "/api/1c/bank-preview", "/api/1c/monthly-preview", "/api/1c/reconcile", "/api/1c/accounting-schema", "/api/1c/cash-audit", "/api/sbis/connect", "/api/sbis/check", "/api/sbis/documents", "/api/diadoc/connect", "/api/diadoc/check", "/api/mail/connect", "/api/mail/check", "/api/openai/connect", "/api/openai/check"}:
             self.send_json(HTTPStatus.NOT_FOUND, {"error": "Маршрут не найден."})
             return
         if self.path.startswith("/api/sbis/"):
@@ -606,6 +666,9 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if self.path.startswith("/api/mail/"):
             self.handle_mail()
+            return
+        if self.path.startswith("/api/openai/"):
+            self.handle_openai()
             return
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -688,6 +751,39 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
         except Exception:
             self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "Не удалось проверить подключение."})
+
+    def handle_openai(self) -> None:
+        origin = self.headers.get("Origin", "")
+        if origin and urllib.parse.urlsplit(origin).hostname not in {"localhost", "127.0.0.1"}:
+            self.send_json(HTTPStatus.FORBIDDEN, {"error": "Откройте локальное рабочее место."})
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if length <= 0 or length > MAX_BODY:
+                raise ValueError("Некорректный размер запроса.")
+            payload = json.loads(self.rfile.read(length))
+            agent_id = str(payload.get("agentId") or openai_settings().get("agentId") or "").strip()
+            api_key = str(payload.get("apiKey") or openai_secret()).strip()
+            agent = check_openai_agent(agent_id, api_key)
+            if self.path == "/api/openai/connect":
+                openai_secret(api_key)
+            write_openai_status(agent_id, str(agent.get("name") or "Зам"), str(agent.get("model") or ""), "connected")
+            self.send_json(HTTPStatus.OK, {"ok": True, "agentName": agent.get("name") or "Зам",
+                                                "model": agent.get("model") or ""})
+        except urllib.error.HTTPError as error:
+            message = {401: "OpenAI отклонил API-ключ.", 403: "У ключа нет доступа к агентам. Проверьте разрешение api.agents.read.",
+                       404: "Зам не найден в проекте этого ключа. Проверьте проект и ID.",
+                       429: "Лимит запросов или расходов OpenAI достигнут."}.get(error.code, f"OpenAI вернул HTTP {error.code}.")
+            if self.path == "/api/openai/check" and "agent_id" in locals():
+                settings = openai_settings()
+                write_openai_status(agent_id, str(settings.get("agentName") or ""), str(settings.get("model") or ""), "error", message)
+            self.send_json(HTTPStatus.BAD_GATEWAY, {"error": message})
+        except (urllib.error.URLError, TimeoutError):
+            self.send_json(HTTPStatus.BAD_GATEWAY, {"error": "Нет связи с OpenAI. Повторите попытку позже."})
+        except (ValueError, json.JSONDecodeError) as error:
+            self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
+        except Exception:
+            self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "Не удалось проверить подключение OpenAI."})
 
     def handle_mail(self) -> None:
         origin = self.headers.get("Origin", "")
