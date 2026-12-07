@@ -124,12 +124,14 @@ def check_openai_agent(agent_id: str, api_key: str) -> dict[str, object]:
 
 
 CHAT_SKILLS = {"Кэш": ROOT / "skills/cash-controller/SKILL.md",
-               "Док": ROOT / "skills/doc-primary-documents/SKILL.md"}
+               "Док": ROOT / "skills/doc-primary-documents/SKILL.md",
+               "ЗУП": ROOT / "skills/zup-payroll-hr/SKILL.md",
+               "Тэкс": ROOT / "skills/teks-tax-reporting/SKILL.md"}
 
 
-def openai_chat(agent_name: str, message: str, history: list[dict[str, str]]) -> str:
-    if agent_name not in {"Зам", "Кэш", "Док"}:
-        raise ValueError("Этот агент пока не подключён к чату.")
+def openai_chat(agent_name: str, message: str, history: list[dict[str, str]], allowed_skills: list[str]) -> str:
+    if agent_name != "Зам":
+        raise ValueError("Поручение бухгалтерии направьте Заму.")
     if not message or len(message) > 4000:
         raise ValueError("Напишите поручение длиной до 4000 символов.")
     key = openai_secret()
@@ -140,13 +142,15 @@ def openai_chat(agent_name: str, message: str, history: list[dict[str, str]]) ->
     model = str(saved.get("model") or "")
     if not model:
         raise ValueError("У сохранённого Зама не указана модель.")
-    instructions = (str(saved.get("instructions") or "") if agent_name == "Зам" else
-                    CHAT_SKILLS[agent_name].read_text(encoding="utf-8"))
-    instructions += ("\n\nЗам — главный бухгалтер и руководитель команды. "
-                     "Нейла, Кэш, Док, ЗУП и Тэкс — его профильные субагенты. "
-                     "В этом маршруте нельзя автоматически вызывать других агентов; "
-                     "не сообщай, что делегирование уже выполнено, если вызова не было.")
-    instructions += ("\n\nТы отвечаешь в чате ОПОРЫ от имени " + agent_name +
+    instructions = str(saved.get("instructions") or "") or (ROOT / "skills/zam-chief-accountant/SKILL.md").read_text(encoding="utf-8")
+    skills = [name for name in zam_skills_for(message) if name in allowed_skills]
+    instructions += ("\n\nТы Зам — главный бухгалтер ОПОРЫ. Кэш, Док, ЗУП и Тэкс — названия твоих навыков, "
+                     "а не отдельные участники чата. Нейла — финансист. "
+                     "Если навык не включён в проект, не используй его. "
+                     "Активные навыки этого поручения: " + (", ".join(skills) or "не определены") + ".")
+    for name in skills:
+        instructions += "\n\nНавык «" + name + "»:\n" + CHAT_SKILLS[name].read_text(encoding="utf-8")[:11000]
+    instructions += ("\n\nТы отвечаешь в чате ОПОРЫ от имени Зама" +
                      ". В этом маршруте нет инструментов доступа к 1С, ЭДО и почте. "
                      "Не утверждай, что проверил документы или выполнил действие во внешней системе. "
                      "Если нужны данные, укажи их и обозначь проверку как незавершённую. "
@@ -174,13 +178,19 @@ def openai_chat(agent_name: str, message: str, history: list[dict[str, str]]) ->
     return answer
 
 
-def openai_delegates(message: str) -> list[str]:
+def zam_skills_for(message: str) -> list[str]:
     text = message.lower()
+    if re.search(r"все\s+(?:навыки|участки)|всю\s+бухгалтерию", text):
+        return list(CHAT_SKILLS)
     result = []
     if re.search(r"кэш|банк|выписк|касс|денеж|сч[её]т\s*(?:50|51|55|57)\b", text):
         result.append("Кэш")
     if re.search(r"\bдок\b|документ|первич|эдо|сбис|диадок|почт|упд|акт|сч[её]т\s*(?:60|62)\b", text):
         result.append("Док")
+    if re.search(r"зуп|зарплат|кадр|сотрудник|отпуск|авансовый отч[её]т|сч[её]т\s*(?:70|71)\b", text):
+        result.append("ЗУП")
+    if re.search(r"тэкс|налог|декларац|отч[её]тност|фнс|ндс|сч[её]т\s*68\b", text):
+        result.append("Тэкс")
     return result
 
 
@@ -828,21 +838,12 @@ class Handler(SimpleHTTPRequestHandler):
                     raise ValueError("Некорректный формат сообщения.")
                 name = str(payload.get("agent") or "")
                 message = str(payload.get("message") or "").strip()
-                answer = openai_chat(name, message, payload.get("history", []))
-                delegated = []
-                if name == "Зам":
-                    allowed = payload.get("allowedAgents", [])
-                    if not isinstance(allowed, list):
-                        allowed = []
-                    for specialist in [item for item in openai_delegates(message) if item in allowed]:
-                        try:
-                            specialist_answer = openai_chat(specialist, message, [])
-                            delegated.append({"agent": specialist, "answer": specialist_answer, "status": "partial"})
-                        except urllib.error.HTTPError as error:
-                            delegated.append({"agent": specialist, "answer": f"Проверка не запущена: OpenAI вернул HTTP {error.code}.", "status": "error"})
-                        except (ValueError, urllib.error.URLError, TimeoutError) as error:
-                            delegated.append({"agent": specialist, "answer": f"Проверка не запущена: {error}", "status": "error"})
-                self.send_json(HTTPStatus.OK, {"agent": name, "answer": answer, "delegated": delegated})
+                allowed = payload.get("allowedAgents", [])
+                if not isinstance(allowed, list) or len(allowed) > 10:
+                    raise ValueError("Некорректный список навыков проекта.")
+                selected = [item for item in zam_skills_for(message) if item in allowed]
+                answer = openai_chat(name, message, payload.get("history", []), allowed)
+                self.send_json(HTTPStatus.OK, {"agent": "Зам", "answer": answer, "skills": selected})
                 return
             agent_id = str(payload.get("agentId") or openai_settings().get("agentId") or "").strip()
             api_key = str(payload.get("apiKey") or openai_secret()).strip()
