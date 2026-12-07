@@ -9,11 +9,13 @@ import ipaddress
 import json
 import re
 import os
+import secrets
 import shutil
 import socket
 import ssl
 import subprocess
 import threading
+import time
 from datetime import datetime, timedelta, timezone
 import urllib.error
 import urllib.parse
@@ -44,6 +46,11 @@ MAIL_KEYCHAIN_SERVICE = "OPORA Бухгалтерия · Почта"
 OPENAI_FILE = SETTINGS_DIR / "openai.json"
 OPENAI_KEYCHAIN_SERVICE = "OPORA Бухгалтерия · OpenAI"
 OPENAI_KEYCHAIN_ACCOUNT = "local-api-key"
+TELEGRAM_FILE = SETTINGS_DIR / "telegram.json"
+TELEGRAM_HISTORY_FILE = SETTINGS_DIR / "telegram-history.json"
+TELEGRAM_KEYCHAIN_SERVICE = "OPORA Бухгалтерия · Telegram"
+TELEGRAM_LOCK = threading.RLock()
+TELEGRAM_RUNNING = False
 SBIS_TYPES = {"ДокОтгрВх", "ДокОтгрИсх", "СчетВх", "СчетИсх", "АктСверкиДок"}
 
 
@@ -127,11 +134,12 @@ CHAT_SKILLS = {"Кэш": ROOT / "skills/cash-controller/SKILL.md",
                "Док": ROOT / "skills/doc-primary-documents/SKILL.md",
                "ЗУП": ROOT / "skills/zup-payroll-hr/SKILL.md",
                "Тэкс": ROOT / "skills/teks-tax-reporting/SKILL.md"}
+NEILA_SKILL = ROOT / "skills/neila-management-accounting/SKILL.md"
 
 
 def openai_chat(agent_name: str, message: str, history: list[dict[str, str]], allowed_skills: list[str]) -> str:
-    if agent_name != "Зам":
-        raise ValueError("Поручение бухгалтерии направьте Заму.")
+    if agent_name not in {"Зам", "Нейла"}:
+        raise ValueError("Напишите Заму или Нейле.")
     if not message or len(message) > 4000:
         raise ValueError("Напишите поручение длиной до 4000 символов.")
     key = openai_secret()
@@ -142,15 +150,19 @@ def openai_chat(agent_name: str, message: str, history: list[dict[str, str]], al
     model = str(saved.get("model") or "")
     if not model:
         raise ValueError("У сохранённого Зама не указана модель.")
-    instructions = str(saved.get("instructions") or "") or (ROOT / "skills/zam-chief-accountant/SKILL.md").read_text(encoding="utf-8")
-    skills = [name for name in zam_skills_for(message) if name in allowed_skills]
-    instructions += ("\n\nТы Зам — главный бухгалтер ОПОРЫ. Кэш, Док, ЗУП и Тэкс — названия твоих навыков, "
-                     "а не отдельные участники чата. Нейла — финансист. "
-                     "Если навык не включён в проект, не используй его. "
-                     "Активные навыки этого поручения: " + (", ".join(skills) or "не определены") + ".")
-    for name in skills:
-        instructions += "\n\nНавык «" + name + "»:\n" + CHAT_SKILLS[name].read_text(encoding="utf-8")[:11000]
-    instructions += ("\n\nТы отвечаешь в чате ОПОРЫ от имени Зама" +
+    if agent_name == "Зам":
+        instructions = str(saved.get("instructions") or "") or (ROOT / "skills/zam-chief-accountant/SKILL.md").read_text(encoding="utf-8")
+        skills = [name for name in zam_skills_for(message) if name in allowed_skills]
+        instructions += ("\n\nТы Зам — главный бухгалтер ОПОРЫ. Кэш, Док, ЗУП и Тэкс — названия твоих навыков, "
+                         "а не отдельные участники чата. Нейла — финансист. "
+                         "Если навык не включён в проект, не используй его. "
+                         "Активные навыки этого поручения: " + (", ".join(skills) or "не определены") + ".")
+        for name in skills:
+            instructions += "\n\nНавык «" + name + "»:\n" + CHAT_SKILLS[name].read_text(encoding="utf-8")[:11000]
+    else:
+        instructions = NEILA_SKILL.read_text(encoding="utf-8")
+        instructions += "\n\nТы Нейла, финансист ОПОРЫ. Задачи бухгалтерского учёта передавай Заму."
+    instructions += ("\n\nТы отвечаешь в чате ОПОРЫ от имени " + agent_name +
                      ". В этом маршруте нет инструментов доступа к 1С, ЭДО и почте. "
                      "Не утверждай, что проверил документы или выполнил действие во внешней системе. "
                      "Если нужны данные, укажи их и обозначь проверку как незавершённую. "
@@ -192,6 +204,159 @@ def zam_skills_for(message: str) -> list[str]:
     if re.search(r"тэкс|налог|декларац|отч[её]тност|фнс|ндс|сч[её]т\s*68\b", text):
         result.append("Тэкс")
     return result
+
+
+def telegram_settings() -> dict[str, object]:
+    try:
+        value = json.loads(TELEGRAM_FILE.read_text(encoding="utf-8"))
+        return value if isinstance(value, dict) else {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def save_telegram_settings(value: dict[str, object]) -> None:
+    SETTINGS_DIR.mkdir(parents=True, exist_ok=True)
+    temp = TELEGRAM_FILE.with_suffix(".tmp")
+    temp.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
+    os.chmod(temp, 0o600)
+    temp.replace(TELEGRAM_FILE)
+
+
+def telegram_secret(value: str = "") -> str:
+    if not shutil.which("security"):
+        raise ValueError("Для токена Telegram нужна Связка ключей macOS.")
+    command = (["security", "add-generic-password", "-U", "-s", TELEGRAM_KEYCHAIN_SERVICE,
+                "-a", "bot-token", "-w", value] if value else
+               ["security", "find-generic-password", "-w", "-s", TELEGRAM_KEYCHAIN_SERVICE,
+                "-a", "bot-token"])
+    result = subprocess.run(command, capture_output=True, text=True, check=False)
+    if value and result.returncode:
+        raise ValueError("Не удалось сохранить токен бота в Связке ключей.")
+    return value if value else (result.stdout.rstrip("\n") if result.returncode == 0 else "")
+
+
+def telegram_api(token: str, method: str, payload: dict[str, object] | None = None, timeout: int = 25) -> object:
+    if not re.fullmatch(r"\d{6,12}:[A-Za-z0-9_-]{30,80}", token):
+        raise ValueError("Укажите токен бота из BotFather.")
+    data = json.dumps(payload or {}).encode("utf-8")
+    request = urllib.request.Request(f"https://api.telegram.org/bot{token}/{method}", data=data,
+                                     headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        value = json.load(response)
+    if not value.get("ok"):
+        raise ValueError("Telegram не подтвердил запрос бота.")
+    return value.get("result")
+
+
+def telegram_status() -> dict[str, object]:
+    settings = telegram_settings()
+    return {"connected": bool(telegram_secret()), "username": settings.get("username", ""),
+            "paired": bool(settings.get("chatId")), "pairCode": settings.get("pairCode", ""),
+            "mode": settings.get("mode", "Нейла"), "error": settings.get("error", "")}
+
+
+def telegram_history() -> list[dict[str, str]]:
+    try:
+        value = json.loads(TELEGRAM_HISTORY_FILE.read_text(encoding="utf-8"))
+        return value if isinstance(value, list) else []
+    except (OSError, json.JSONDecodeError):
+        return []
+
+
+def save_telegram_history(value: list[dict[str, str]]) -> None:
+    temp = TELEGRAM_HISTORY_FILE.with_suffix(".tmp")
+    temp.write_text(json.dumps(value[-16:], ensure_ascii=False), encoding="utf-8")
+    os.chmod(temp, 0o600)
+    temp.replace(TELEGRAM_HISTORY_FILE)
+
+
+def telegram_reply(token: str, chat_id: int, text: str) -> None:
+    for offset in range(0, len(text), 3900):
+        telegram_api(token, "sendMessage", {"chat_id": chat_id, "text": text[offset:offset + 3900]})
+
+
+def telegram_poller() -> None:
+    global TELEGRAM_RUNNING
+    while True:
+        token = telegram_secret()
+        if not token:
+            break
+        try:
+            settings = telegram_settings()
+            updates = telegram_api(token, "getUpdates", {"offset": int(settings.get("offset") or 0),
+                                                          "timeout": 15, "allowed_updates": ["message"]}, timeout=22)
+            if settings.get("error"):
+                settings["error"] = ""
+                save_telegram_settings(settings)
+            for update in updates:
+                with TELEGRAM_LOCK:
+                    settings = telegram_settings()
+                    settings["offset"] = int(update["update_id"]) + 1
+                    save_telegram_settings(settings)
+                message = update.get("message") or {}
+                chat = message.get("chat") or {}
+                chat_id = chat.get("id")
+                text = str(message.get("text") or "").strip()
+                if chat.get("type") != "private" or not isinstance(chat_id, int) or not text:
+                    continue
+                if not settings.get("chatId"):
+                    if text == "/start " + str(settings.get("pairCode") or "") and settings.get("pairCode"):
+                        with TELEGRAM_LOCK:
+                            settings["chatId"] = chat_id
+                            settings["pairCode"] = ""
+                            save_telegram_settings(settings)
+                        telegram_reply(token, chat_id, "ОПОРА подключена. Пишите Нейле или отправьте /zam, чтобы перейти к Заму.")
+                    continue
+                if chat_id != settings.get("chatId"):
+                    continue
+                if text in {"/start", "/help"}:
+                    telegram_reply(token, chat_id, "Обычное сообщение — Нейле или выбранному агенту. /zam — Зам, /neila — Нейла. Доступ к 1С и ЭДО в этом чате пока не включён.")
+                    continue
+                if text in {"/zam", "/neila"}:
+                    settings["mode"] = "Зам" if text == "/zam" else "Нейла"
+                    save_telegram_settings(settings)
+                    telegram_reply(token, chat_id, f"Теперь отвечает {settings['mode']}.")
+                    continue
+                agent = str(settings.get("mode") or "Нейла")
+                if text.startswith("/zam "):
+                    agent, text = "Зам", text[5:].strip()
+                elif text.startswith("/neila "):
+                    agent, text = "Нейла", text[7:].strip()
+                if not text:
+                    continue
+                try:
+                    all_history = telegram_history()
+                    history = [{"role": item.get("role", ""), "content": item.get("content", "")}
+                               for item in all_history if item.get("agent") == agent][-8:]
+                    answer = openai_chat(agent, text[:4000], history, list(CHAT_SKILLS))
+                    telegram_reply(token, chat_id, f"{agent}: {answer}")
+                    save_telegram_history(all_history + [{"agent": agent, "role": "user", "content": text[:4000]},
+                                                        {"agent": agent, "role": "assistant", "content": answer[:4000]}])
+                except urllib.error.HTTPError as error:
+                    text_error = error.read(1024).decode("utf-8", errors="replace")
+                    explanation = ("На API-балансе OpenAI нет средств." if "credit_balance_exhausted" in text_error else
+                                   f"OpenAI вернул HTTP {error.code}.")
+                    telegram_reply(token, chat_id, f"Задача не выполнена. {explanation}")
+                except (ValueError, urllib.error.URLError, TimeoutError):
+                    telegram_reply(token, chat_id, "Задача не выполнена: нет связи с ИИ. Проверьте подключение в ОПОРЕ.")
+        except urllib.error.HTTPError as error:
+            settings = telegram_settings()
+            settings["error"] = ("Бот уже получает сообщения в другом приложении." if error.code == 409 else
+                                 f"Telegram вернул HTTP {error.code}.")
+            save_telegram_settings(settings)
+            time.sleep(10)
+        except Exception:
+            time.sleep(5)
+    TELEGRAM_RUNNING = False
+
+
+def start_telegram_poller() -> None:
+    global TELEGRAM_RUNNING
+    with TELEGRAM_LOCK:
+        if TELEGRAM_RUNNING or not telegram_secret():
+            return
+        TELEGRAM_RUNNING = True
+        threading.Thread(target=telegram_poller, daemon=True).start()
 
 
 def mail_project_id(raw: object) -> str:
@@ -700,6 +865,9 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self) -> None:
+        if self.path == "/api/telegram/status":
+            self.send_json(HTTPStatus.OK, telegram_status())
+            return
         if self.path == "/api/openai/status":
             self.send_json(HTTPStatus.OK, openai_status())
             return
@@ -726,7 +894,7 @@ class Handler(SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_POST(self) -> None:
-        if self.path not in {"/api/1c/test", "/api/1c/bank-preview", "/api/1c/monthly-preview", "/api/1c/reconcile", "/api/1c/accounting-schema", "/api/1c/cash-audit", "/api/sbis/connect", "/api/sbis/check", "/api/sbis/documents", "/api/diadoc/connect", "/api/diadoc/check", "/api/mail/connect", "/api/mail/check", "/api/openai/connect", "/api/openai/check", "/api/openai/chat"}:
+        if self.path not in {"/api/1c/test", "/api/1c/bank-preview", "/api/1c/monthly-preview", "/api/1c/reconcile", "/api/1c/accounting-schema", "/api/1c/cash-audit", "/api/sbis/connect", "/api/sbis/check", "/api/sbis/documents", "/api/diadoc/connect", "/api/diadoc/check", "/api/mail/connect", "/api/mail/check", "/api/openai/connect", "/api/openai/check", "/api/openai/chat", "/api/telegram/connect", "/api/telegram/check"}:
             self.send_json(HTTPStatus.NOT_FOUND, {"error": "Маршрут не найден."})
             return
         if self.path.startswith("/api/sbis/"):
@@ -740,6 +908,9 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if self.path.startswith("/api/openai/"):
             self.handle_openai()
+            return
+        if self.path.startswith("/api/telegram/"):
+            self.handle_telegram()
             return
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -823,6 +994,40 @@ class Handler(SimpleHTTPRequestHandler):
         except Exception:
             self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "Не удалось проверить подключение."})
 
+    def handle_telegram(self) -> None:
+        origin = self.headers.get("Origin", "")
+        if origin and urllib.parse.urlsplit(origin).hostname not in {"localhost", "127.0.0.1"}:
+            self.send_json(HTTPStatus.FORBIDDEN, {"error": "Откройте локальное рабочее место."})
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if length <= 0 or length > MAX_BODY:
+                raise ValueError("Некорректный размер запроса.")
+            payload = json.loads(self.rfile.read(length))
+            token = str(payload.get("token") or telegram_secret()).strip()
+            me = telegram_api(token, "getMe")
+            webhook = telegram_api(token, "getWebhookInfo")
+            if webhook.get("url"):
+                raise ValueError("У этого бота уже настроен другой обработчик Telegram. ОПОРА не меняла его настройки.")
+            if self.path == "/api/telegram/connect":
+                previous = telegram_secret()
+                telegram_secret(token)
+                settings = telegram_settings() if token == previous else {}
+                settings.update({"username": me.get("username", ""),
+                                 "pairCode": settings.get("pairCode") or ("" if settings.get("chatId") else secrets.token_urlsafe(16)),
+                                 "mode": settings.get("mode", "Нейла"), "error": ""})
+                save_telegram_settings(settings)
+                start_telegram_poller()
+            self.send_json(HTTPStatus.OK, telegram_status())
+        except urllib.error.HTTPError as error:
+            self.send_json(HTTPStatus.BAD_GATEWAY, {"error": "Telegram не принял токен бота или запрос. Проверьте токен в BotFather."})
+        except (urllib.error.URLError, TimeoutError):
+            self.send_json(HTTPStatus.BAD_GATEWAY, {"error": "Нет связи с Telegram. Повторите попытку позже."})
+        except (ValueError, json.JSONDecodeError) as error:
+            self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
+        except Exception:
+            self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "Не удалось подключить Telegram."})
+
     def handle_openai(self) -> None:
         origin = self.headers.get("Origin", "")
         if origin and urllib.parse.urlsplit(origin).hostname not in {"localhost", "127.0.0.1"}:
@@ -841,9 +1046,9 @@ class Handler(SimpleHTTPRequestHandler):
                 allowed = payload.get("allowedAgents", [])
                 if not isinstance(allowed, list) or len(allowed) > 10:
                     raise ValueError("Некорректный список навыков проекта.")
-                selected = [item for item in zam_skills_for(message) if item in allowed]
+                selected = [item for item in zam_skills_for(message) if item in allowed] if name == "Зам" else []
                 answer = openai_chat(name, message, payload.get("history", []), allowed)
-                self.send_json(HTTPStatus.OK, {"agent": "Зам", "answer": answer, "skills": selected})
+                self.send_json(HTTPStatus.OK, {"agent": name, "answer": answer, "skills": selected})
                 return
             agent_id = str(payload.get("agentId") or openai_settings().get("agentId") or "").strip()
             api_key = str(payload.get("apiKey") or openai_secret()).strip()
@@ -990,4 +1195,5 @@ if __name__ == "__main__":
     port = int(os.environ.get("OPORA_PORT", "8787"))
     print(f"ОПОРА Бухгалтерия: http://127.0.0.1:{port}")
     threading.Thread(target=connection_monitor, daemon=True).start()
+    start_telegram_poller()
     ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
