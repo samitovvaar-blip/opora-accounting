@@ -24,9 +24,23 @@
     const role=team?"Поручения, результаты и общение команды":employee?.role||"Бухгалтер · руководитель команды";
     const entries=(ctx.activities||[]).filter(item=>team||item.agent===name||item.recipient===name||String(item.text||"").toLocaleLowerCase("ru-RU").includes(name.toLocaleLowerCase("ru-RU"))).slice(0,30);
     const journal=entries.length?'<ol class="profile-journal-list">'+entries.map(item=>'<li><p>'+escape(item.text)+'</p><time>'+escape(item.at?new Date(item.at).toLocaleString("ru-RU"):"")+'</time></li>').join("")+'</ol>':'<p class="page-empty">Записанных действий пока нет.</p>';
-    const brief=team?'<section class="workspace-section"><h2>Об этом чате</h2><p>Здесь собраны поручения, результаты и вопросы команды. Личные задачи можно обсуждать в чате каждого сотрудника.</p></section>'
+    const skillPanel=name==="Зам" ? '<section class="workspace-section"><h2>Навыки Зама</h2><p>Зам выбирает нужный участок по поручению и собирает общий результат. Проверки без доступных источников остаются незавершёнными.</p><div class="zam-skill-list">'+[
+      ["Кэш","Банк, касса и счета 50/51/55/57"],
+      ["Док","Первичные документы, ЭДО и расчёты 60/62"],
+      ["ЗУП","Зарплата, кадры и подотчёт"],
+      ["Тэкс","Налоги, сроки и отчётность"]
+    ].map(([title,description])=>'<div class="zam-skill"><strong>'+title+'</strong><span>'+description+'</span></div>').join("")+'</div></section>' : "";
+    let skillHistory="";
+    if(name==="Зам"){
+      try{
+        const saved=JSON.parse(localStorage.getItem("opora-accounting:agent-chats:v1")||"{}");
+        const rows=["Кэш","Док","ЗУП","Тэкс"].flatMap(skill=>(saved[skill]||[]).slice(-5).map(item=>({skill,...item})));
+        if(rows.length)skillHistory='<section class="workspace-section"><h2>История навыков</h2><p>Ранее сохранённые сообщения по участкам</p><ol class="profile-journal-list">'+rows.map(item=>'<li><strong>'+escape(item.skill)+'</strong><p>'+escape(item.text||"")+'</p></li>').join("")+'</ol></section>';
+      }catch{}
+    }
+    const brief=team?'<section class="workspace-section"><h2>Об этом чате</h2><p>Здесь собраны поручения, результаты и вопросы команды. Поручение бухгалтерии направьте Заму; он применит нужные навыки.</p></section>'
       :'<section class="workspace-section"><h2>Регламент и навыки</h2><p>'+escape(employee?.note||"Координирует команду, проверяет результаты и показывает общую ситуацию главному бухгалтеру.")+'</p>'+list(scope.skills)+(ctx.user?.role==="admin"?'<a class="profile-full-rules" href="#regulations">Полный регламент →</a>':'')+'</section><section class="workspace-section"><h2>Счета и направления</h2>'+chips(scope.accounts)+'<h3>Документы и источники</h3>'+chips(scope.documents)+'</section><div class="profile-schedule"><section class="workspace-section"><h2>Ежедневные задачи</h2>'+list(scope.daily)+'</section><section class="workspace-section"><h2>Еженедельные задачи</h2>'+list(scope.weekly)+'</section></div>';
-    return '<article class="profile-page"><header class="profile-page-heading">'+(team?'<span class="profile-page-avatar group-profile-avatar">'+logo+'</span>':ctx.agentAvatar(name,"profile-page-avatar"))+'<div><h1>'+escape(name)+'</h1><p>'+escape(role)+'</p></div></header>'+brief+'<section class="workspace-section"><h2>Журнал операций</h2>'+journal+'</section><section class="workspace-section profile-feedback"><h2>Обратная связь</h2><p>Расскажите, что добавить или что работает неправильно.</p><div><button type="button" class="secondary" data-profile-feedback="idea" data-feedback-agent="'+escape(name)+'">Предложить улучшение</button><button type="button" class="secondary" data-profile-feedback="problem" data-feedback-agent="'+escape(name)+'">Сообщить о проблеме</button></div></section><a class="profile-support-link" href="#support">Открыть чат поддержки →</a></article>';
+    return '<article class="profile-page"><header class="profile-page-heading">'+(team?'<span class="profile-page-avatar group-profile-avatar">'+logo+'</span>':ctx.agentAvatar(name,"profile-page-avatar"))+'<div><h1>'+escape(name)+'</h1><p>'+escape(role)+'</p></div></header>'+brief+skillPanel+skillHistory+'<section class="workspace-section"><h2>Журнал операций</h2>'+journal+'</section><section class="workspace-section profile-feedback"><h2>Обратная связь</h2><p>Расскажите, что добавить или что работает неправильно.</p><div><button type="button" class="secondary" data-profile-feedback="idea" data-feedback-agent="'+escape(name)+'">Предложить улучшение</button><button type="button" class="secondary" data-profile-feedback="problem" data-feedback-agent="'+escape(name)+'">Сообщить о проблеме</button></div></section><a class="profile-support-link" href="#support">Открыть чат поддержки →</a></article>';
   }
   const supportKey=ctx=>"opora-accounting:support:v1:"+(ctx.user?.uid||ctx.user?.email||"local");
   function supportMessages(ctx){
