@@ -26,6 +26,28 @@ let connectionState = {saved: false, status: "not_checked"};
 let sbisState = {status: "not_checked", keysSaved: false};
 let diadocState = {status: "not_checked", keysSaved: false};
 
+async function refreshMailStatus() {
+  const form=document.querySelector("#mail-form");
+  if (!form) return;
+  const projectId=form.elements.projectId.value;
+  try {
+    const response=await fetch(`/api/mail/status?projectId=${encodeURIComponent(projectId)}`, {cache:"no-store"});
+    const state=await response.json();
+    if (!response.ok) throw new Error(state.error || "Не удалось получить статус.");
+    if (form.elements.projectId.value !== projectId) return;
+    form.elements.provider.value=state.provider || "yandex";
+    form.elements.address.value=state.address || "";
+    const fresh=state.checkedAt && Date.now()-new Date(state.checkedAt).getTime()<2*3600000;
+    const label=!state.passwordSaved?"Не подключена":state.status==="error"?"Ошибка подключения":state.status==="connected"&&fresh?"Подключена":"Требует проверки";
+    const card=document.querySelector("#mail-status-card");
+    card.className=`sbis-status-card ${label==="Подключена"?"connected":label==="Ошибка подключения"?"error":"pending"}`;
+    card.querySelector("#mail-status-label").textContent=label;
+    card.querySelector("#mail-status-time").textContent=state.address || "Ящик проекта не указан";
+    card.querySelector("#mail-status-detail").textContent=state.error || (state.checkedAt?`Последняя проверка: ${new Date(state.checkedAt).toLocaleString("ru-RU")}`:"Проверка ещё не проводилась.");
+    card.querySelector("#mail-check-status").disabled=!state.passwordSaved;
+  } catch(error) { document.querySelector("#mail-status-detail").textContent=error.message; }
+}
+
 async function refreshDiadocStatus() {
   try {
     const response = await fetch("/api/diadoc/status", {cache:"no-store"});
@@ -540,8 +562,14 @@ function connectionsPage() {
     ${isLocal?'<section class="integration-service-group"><h2>Тестовое рабочее место</h2><p>Вы работаете в локальной версии на этом компьютере. Здесь можно проверять подключение 1С.</p></section>':'<section class="integration-service-group"><h2>Тестирование интеграций</h2><p>Для подключения 1С на вашем компьютере откройте локальное рабочее место. Оно должно быть запущено на этом компьютере.</p><a class="button" href="http://localhost:8787/#connections" target="_blank" rel="noopener noreferrer">Перейти на локальную версию</a></section>'}
     <section class="integration-service-group"><h2>Учётная система</h2>${service("1С","1С:Предприятие","База, остатки и документы",oneCLabel+" · "+oneCDetail,"#connections-1c")}</section>
     <section class="integration-service-group"><h2>Электронный документооборот</h2>${service("С","СБИС","Входящие и исходящие документы","Подключение не настроено","#connections-sbis")}${service("Д","Диадок","Входящие и исходящие документы","Подключение не настроено","#connections-diadoc")}</section>
+    <section class="integration-service-group"><h2>Почта клиентов</h2>${service("@","Электронная почта","Яндекс Почта или Gmail · отдельный ящик для каждого проекта","Проверка подключения","#connections-mail")}</section>
     <section class="integration-service-group"><h2>Связь с командой</h2>${service("TG","Telegram","Чат с вами и уведомления","Нужен защищённый сервер для бота","#connections-telegram")}</section>
     <p class="integration-security-note">Подключения и секретные ключи настраиваются администратором. Токен Telegram нельзя вводить в эту опубликованную страницу.</p></section>`;
+}
+function mailConnectionPage() {
+  const local=["localhost","127.0.0.1"].includes(location.hostname);
+  const projects=readClientProjects();
+  return `<section class="edo-integration-page"><a class="integration-back" href="#connections">← Все интеграции</a><header><span class="integration-service-icon">@</span><div><h1>Почта клиентов</h1><p>Документы из вложений для агента Док</p></div></header>${local ? `<section id="mail-status-card" class="sbis-status-card pending"><span class="sbis-status-dot" aria-hidden="true"></span><div><h2 id="mail-status-label">Выберите проект</h2><p id="mail-status-time"></p><p id="mail-status-detail">Ящик подключается отдельно для каждого клиента.</p></div><button type="button" class="secondary" id="mail-check-status">Проверить статус</button></section><div class="edo-connection-layout"><form id="mail-form" class="edo-status-card"><h2>Подключить ящик проекта</h2><p>Для чтения писем нужен пароль приложения почты. Он хранится только в Связке ключей этого Mac.</p><label>Проект<select name="projectId" id="mail-project">${projects.map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join("")}</select></label><label>Сервис<select name="provider"><option value="yandex">Яндекс Почта</option><option value="gmail">Gmail</option></select></label><label>Адрес почты<input name="address" type="email" autocomplete="off" required placeholder="docs@example.ru"></label><label>Пароль приложения<input name="appPassword" type="password" autocomplete="new-password" placeholder="Не пароль от аккаунта"></label><button type="submit" class="button">Подключить и проверить</button><p id="mail-feedback" role="status">Выберите проект и введите данные почты.</p></form><article class="edo-next-steps"><h2>Как подключить</h2><ol><li>Создайте отдельный пароль приложения в настройках Яндекс Почты или Google.</li><li>Разрешите доступ по IMAP для этого ящика.</li><li>Выберите проект и проверьте соединение.</li></ol><p>Проверка пока только подтверждает доступ к входящим. Сбор вложений и сверку с 1С добавим следующим шагом.</p><a href="https://yandex.ru/support/yandex-360/customers/mail/ru/mail-clients/others" target="_blank" rel="noopener">Инструкция Яндекса ↗</a><br><a href="https://support.google.com/mail/answer/185833?hl=ru" target="_blank" rel="noopener">Инструкция Google ↗</a></article></div>` : `<article class="edo-status-card"><h2>Подключение в локальной версии</h2><p>Выберите проект и введите данные почты только на своём компьютере.</p><a class="button" href="http://localhost:8787/#connections-mail" target="_blank" rel="noopener noreferrer">Открыть локальную версию</a></article>`}</section>`;
 }
 function edoConnectorPage(provider) {
   const isSbis=provider==="СБИС";
@@ -754,16 +782,17 @@ function render() {
     renderAccount();
     return;
   }
-  const page = ["team", "team-chat", "bank", "analytics", "settings", "connections", "connections-1c", "connections-sbis", "connections-diadoc", "connections-telegram", "regulations", "projects", "approvals", "neila", "neila-bank", "neila-cash", "neila-control", "neila-tasks", "neila-archive", "neila-history", "finance", "finance-chat", "marta", "marta-chat", "lev", "lev-chat", "rita", "rita-chat"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
+  const page = ["team", "team-chat", "bank", "analytics", "settings", "connections", "connections-1c", "connections-sbis", "connections-diadoc", "connections-mail", "connections-telegram", "regulations", "projects", "approvals", "neila", "neila-bank", "neila-cash", "neila-control", "neila-tasks", "neila-archive", "neila-history", "finance", "finance-chat", "marta", "marta-chat", "lev", "lev-chat", "rita", "rita-chat"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
   document.querySelectorAll("nav a").forEach(link => {
     const neilaActive = page.startsWith("neila-") && link.hash === "#neila";
     if (link.hash === `#${page}` || neilaActive) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
-  document.querySelector(".settings-link")?.toggleAttribute("aria-current", ["settings", "connections", "connections-1c", "connections-sbis", "connections-diadoc", "connections-telegram", "regulations", "projects"].includes(page));
-  document.body.classList.toggle("settings-mode", ["settings", "connections", "connections-1c", "connections-sbis", "connections-diadoc", "connections-telegram", "regulations", "projects"].includes(page));
-  screen.innerHTML = page === "settings" ? settingsOverviewPage() : page === "bank" || page === "neila-bank" ? bankPage("51") : page === "neila-cash" ? bankPage("50") : page === "analytics" || page === "neila-control" ? analyticsPage() : page === "approvals" ? approvalsPage() : page === "neila-tasks" ? neilaTasksPage() : page === "neila-archive" ? neilaArchivePage() : page === "neila-history" ? neilaHistoryPage() : page === "neila" ? neilaHub() : page === "connections" ? connectionsPage() : page === "connections-1c" ? oneCConnectionPage() : page === "connections-sbis" ? edoConnectorPage("СБИС") : page === "connections-diadoc" ? edoConnectorPage("Диадок") : page === "connections-telegram" ? "<section class=\"integration-hub\"><h1>Telegram</h1><p>Для личного чата с агентами нужен Telegram-бот и серверный обработчик. Секрет бота не хранится в браузере.</p><a href=\"https://t.me/BotFather\" target=\"_blank\" rel=\"noopener\">Открыть BotFather ↗</a><p><a href=\"#connections\">← Ко всем интеграциям</a></p></section>" : page === "regulations" ? regulationsPage() : page === "projects" ? projectsPage() : ["marta","lev","rita"].includes(page) ? agentWorkspaceChat(({marta:"Док",lev:"ЗУП",rita:"Тэкс"})[page]) : nonBank(page);
+  document.querySelector(".settings-link")?.toggleAttribute("aria-current", ["settings", "connections", "connections-1c", "connections-sbis", "connections-diadoc", "connections-mail", "connections-telegram", "regulations", "projects"].includes(page));
+  document.body.classList.toggle("settings-mode", ["settings", "connections", "connections-1c", "connections-sbis", "connections-diadoc", "connections-mail", "connections-telegram", "regulations", "projects"].includes(page));
+  screen.innerHTML = page === "settings" ? settingsOverviewPage() : page === "bank" || page === "neila-bank" ? bankPage("51") : page === "neila-cash" ? bankPage("50") : page === "analytics" || page === "neila-control" ? analyticsPage() : page === "approvals" ? approvalsPage() : page === "neila-tasks" ? neilaTasksPage() : page === "neila-archive" ? neilaArchivePage() : page === "neila-history" ? neilaHistoryPage() : page === "neila" ? neilaHub() : page === "connections" ? connectionsPage() : page === "connections-1c" ? oneCConnectionPage() : page === "connections-sbis" ? edoConnectorPage("СБИС") : page === "connections-diadoc" ? edoConnectorPage("Диадок") : page === "connections-mail" ? mailConnectionPage() : page === "connections-telegram" ? "<section class=\"integration-hub\"><h1>Telegram</h1><p>Для личного чата с агентами нужен Telegram-бот и серверный обработчик. Секрет бота не хранится в браузере.</p><a href=\"https://t.me/BotFather\" target=\"_blank\" rel=\"noopener\">Открыть BotFather ↗</a><p><a href=\"#connections\">← Ко всем интеграциям</a></p></section>" : page === "regulations" ? regulationsPage() : page === "projects" ? projectsPage() : ["marta","lev","rita"].includes(page) ? agentWorkspaceChat(({marta:"Док",lev:"ЗУП",rita:"Тэкс"})[page]) : nonBank(page);
   renderAccount();
+  if (page === "connections-mail" && ["localhost","127.0.0.1"].includes(location.hostname)) refreshMailStatus();
   if (page === "connections-sbis" && ["localhost","127.0.0.1"].includes(location.hostname)) {
     document.querySelector(".edo-integration-page>header")?.insertAdjacentHTML("afterend", '<section id="sbis-status-card" class="sbis-status-card pending"><span class="sbis-status-dot" aria-hidden="true"></span><div><h2 id="sbis-status-label">Проверяем статус…</h2><p id="sbis-status-time"></p><p id="sbis-status-detail"></p></div><button type="button" class="secondary" id="sbis-check-status">Проверить статус</button></section>');
   }
@@ -784,7 +813,31 @@ function render() {
   }
 }
 
+screen.addEventListener("change", event => {
+  if (event.target.id === "mail-project") {
+    const form=document.querySelector("#mail-form");
+    form.elements.appPassword.value="";
+    document.querySelector("#mail-feedback").textContent="Подключение этого проекта ещё не проверено.";
+    refreshMailStatus();
+  }
+});
+
 screen.addEventListener("submit", async event => {
+  if (event.target.id === "mail-form") {
+    event.preventDefault();
+    const form=event.target, line=form.querySelector("#mail-feedback"), button=form.querySelector('button[type="submit"]');
+    button.disabled=true; line.textContent="Проверяем доступ к почте…";
+    try {
+      const payload=Object.fromEntries(new FormData(form));
+      const response=await fetch("/api/mail/connect", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload)});
+      const result=await response.json();
+      if (!response.ok) throw new Error(result.error || "Не удалось подключить почту.");
+      form.elements.appPassword.value="";
+      line.textContent="Почта подключена к выбранному проекту. Доступ к входящим подтверждён.";
+      await refreshMailStatus();
+    } catch(error) { line.textContent=error.message; }
+    button.disabled=false; return;
+  }
   if (event.target.id === "diadoc-form") {
     event.preventDefault();
     const form = event.target, line = form.querySelector("#diadoc-feedback"), button = form.querySelector('button[type="submit"]');
@@ -1025,6 +1078,15 @@ async function toggleVoiceRecording() {
 }
 
 screen.addEventListener("click", event => {
+  if (event.target.closest("#mail-check-status")) {
+    const button=event.target.closest("#mail-check-status"), form=document.querySelector("#mail-form");
+    button.disabled=true;
+    fetch("/api/mail/check", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({projectId:form.elements.projectId.value})})
+      .then(async response=>{ const result=await response.json(); if(!response.ok) throw new Error(result.error); document.querySelector("#mail-feedback").textContent="Подключение работает."; })
+      .catch(error=>{ document.querySelector("#mail-feedback").textContent=error.message; })
+      .finally(async()=>{ await refreshMailStatus(); button.disabled=false; });
+    return;
+  }
   if (event.target.closest("#diadoc-check-status")) {
     const button = event.target.closest("#diadoc-check-status");
     button.disabled = true;
