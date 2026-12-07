@@ -18,6 +18,7 @@
   const escape = value => String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
   let currentChatFilter = "all";
   let currentChatFolder = "Команда";
+  let zamChatOpen = false;
   const avatarFor = name => document.querySelector(`.sidebar nav a[data-agent="${name}"] .agent-avatar`)?.outerHTML || `<div class="avatar-placeholder">${name.slice(0,1)}</div>`;
   const readSetup = () => {
     try { return JSON.parse(localStorage.getItem(projectKey)) || {agents: agents.map(a => a[0]), oneCAgents: []}; }
@@ -165,6 +166,7 @@
     }
     if (shell) {
       shell.classList.toggle("director-chat", selected === "Зам");
+      shell.classList.toggle("chat-open", selected === "Зам" && zamChatOpen);
       shell.classList.toggle("agent-chat", Boolean(selected && !["Зам","Команда"].includes(selected)));
       const paletteKey = ({Зам:"zam",Команда:"team",Кэш:"kesh",Нейла:"neila",Док:"dok",ЗУП:"zup",Тэкс:"teks"})[selected] || "team";
       shell.classList.remove("chat-zam","chat-team","chat-kesh","chat-neila","chat-dok","chat-zup","chat-teks");
@@ -213,6 +215,15 @@
   }
 
   document.addEventListener("click", event => {
+    const chatRow=event.target.closest(".chat-list-row");
+    if (chatRow) {
+      zamChatOpen=chatRow.dataset.chatName==="Зам";
+      if (zamChatOpen && (location.hash==="#home" || !location.hash)) {
+        event.preventDefault();
+        decorate();
+        return;
+      }
+    }
     const profile = event.target.closest(".chat-topbar .profile");
     if (profile) { location.hash="profile-"+(location.hash.slice(1)||"home"); return; }
     const voiceButton=event.target.closest("[data-voice-dictation]");
@@ -234,6 +245,11 @@
       return;
     }
     if (event.target.closest("[data-chat-back]")) {
+      if (routeAgent()==="Зам") {
+        zamChatOpen=false;
+        decorate();
+        return;
+      }
       if (workspaceMode() === "client") { localStorage.setItem(workspaceModeKey,"admin"); location.hash = "projects"; }
       else location.hash = "home";
     }
