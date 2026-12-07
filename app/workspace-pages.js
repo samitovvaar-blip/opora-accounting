@@ -21,7 +21,7 @@
     const employee=ctx.employees.find(item=>item.name===name);
     const details=ctx.agentProfiles[name];
     const scope=scopes[name];
-    const role=team?"Поручения, результаты и общение команды":employee?.role||"Заместитель главного бухгалтера";
+    const role=team?"Поручения, результаты и общение команды":employee?.role||"Бухгалтер · руководитель команды";
     const entries=(ctx.activities||[]).filter(item=>team||item.agent===name||item.recipient===name||String(item.text||"").toLocaleLowerCase("ru-RU").includes(name.toLocaleLowerCase("ru-RU"))).slice(0,30);
     const journal=entries.length?'<ol class="profile-journal-list">'+entries.map(item=>'<li><p>'+escape(item.text)+'</p><time>'+escape(item.at?new Date(item.at).toLocaleString("ru-RU"):"")+'</time></li>').join("")+'</ol>':'<p class="page-empty">Записанных действий пока нет.</p>';
     const brief=team?'<section class="workspace-section"><h2>Об этом чате</h2><p>Здесь собраны поручения, результаты и вопросы команды. Личные задачи можно обсуждать в чате каждого сотрудника.</p></section>'
