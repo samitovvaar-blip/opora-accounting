@@ -458,6 +458,11 @@ body.workspace-detail-page.messenger-mode>main { padding:0; }
 .workspace-detail-page .messenger-utility-panel .chat-list { display:none; }
 .workspace-detail-page .messenger-subpage-content { max-width:1100px;margin:0 auto; }
 .profile-page { padding:12px 0 30px; }
+.zam-skill-list { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px; }
+.zam-skill { display:flex;flex-direction:column;gap:4px;padding:14px 16px;border-radius:16px;background:#F1F4F8;color:#182F4D; }
+.zam-skill span { color:#6C788A;font-size:13px;line-height:1.4; }
+.skill-mark { display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:13px;background:#E9EDF5;color:#183251;font-weight:800; }
+@media (max-width:640px) { .zam-skill-list { grid-template-columns:1fr; } }
 .profile-page-heading { display:flex;align-items:center;gap:18px;padding:12px 0 26px; }
 .agent-avatar.profile-page-avatar,.profile-page-avatar { width:76px;height:76px;flex:0 0 76px; }
 .profile-page-heading h1 { margin:0 0 4px;color:#172B46;font-size:28px;line-height:1.2; }
