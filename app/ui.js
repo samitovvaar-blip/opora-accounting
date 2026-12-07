@@ -150,11 +150,11 @@ function agentAvatar(name, extraClass = "") {
 }
 
 const employees = [
-  {name: "Кэш", role: "Деньги", status: "Почти готово", note: "Разносит банк и кассу по статьям по правилам каждого бизнеса и находит расхождения между деньгами и учётом.", href: "#neila", avatar: "К", point: "51 · банк · 50 · касса"},
-  {name: "Нейла", role: "Управленческий учёт", status: "Почти готово", note: "Финансист команды. Из данных бухгалтерии строит ДДС, ОПиУ и платёжный календарь, считает показатели и даёт рекомендации собственнику простыми словами.", href: "#finance", avatar: "Н", point: "ДДС · ОПиУ · платёжный календарь"},
-  {name: "Док", role: "Документы и расчёты", status: "Почти готово", note: "Распознаёт и готовит к проведению первичку, ведёт взаиморасчёты с поставщиками и покупателями и делает акты сверки.", href: "#marta", avatar: "Д", point: "Первичка · 60 · 62 · сверки"},
-  {name: "ЗУП", role: "Зарплата и кадры", status: "Сбор регламентов", note: "Начисляет зарплату, считает НДФЛ и взносы, ведёт табель, отпуска и кадровые документы. Выплату отправляет человек.", href: "#lev", avatar: "З", point: "70 · 71 · кадры"},
-  {name: "Тэкс", role: "Налоги и отчётность", status: "Сбор регламентов", note: "Считает налоги, готовит декларации и отчётность, следит за сроками сдачи. Платёж в бюджет всегда отправляет человек.", href: "#rita", avatar: "Т", point: "68 · декларации · сроки"},
+  {name: "Кэш", role: "Деньги · субагент Зама", status: "Почти готово", note: "Разносит банк и кассу по статьям по правилам каждого бизнеса и находит расхождения между деньгами и учётом.", href: "#neila", avatar: "К", point: "51 · банк · 50 · касса"},
+  {name: "Нейла", role: "Финансист · субагент Зама", status: "Почти готово", note: "Финансист команды. Из данных бухгалтерии строит ДДС, ОПиУ и платёжный календарь, считает показатели и даёт рекомендации собственнику простыми словами.", href: "#finance", avatar: "Н", point: "ДДС · ОПиУ · платёжный календарь"},
+  {name: "Док", role: "Документы · субагент Зама", status: "Почти готово", note: "Распознаёт и готовит к проведению первичку, ведёт взаиморасчёты с поставщиками и покупателями и делает акты сверки.", href: "#marta", avatar: "Д", point: "Первичка · 60 · 62 · сверки"},
+  {name: "ЗУП", role: "Зарплата · субагент Зама", status: "Сбор регламентов", note: "Начисляет зарплату, считает НДФЛ и взносы, ведёт табель, отпуска и кадровые документы. Выплату отправляет человек.", href: "#lev", avatar: "З", point: "70 · 71 · кадры"},
+  {name: "Тэкс", role: "Налоги · субагент Зама", status: "Сбор регламентов", note: "Считает налоги, готовит декларации и отчётность, следит за сроками сдачи. Платёж в бюджет всегда отправляет человек.", href: "#rita", avatar: "Т", point: "68 · декларации · сроки"},
 ];
 
 const agentProfiles = {
@@ -173,6 +173,46 @@ try {
 try { agentChats = JSON.parse(localStorage.getItem(chatStorageKey) || "{}"); } catch {}
 
 function saveAgentChats() { localStorage.setItem(chatStorageKey, JSON.stringify(agentChats)); }
+
+async function sendAiChat(chat, message) {
+  const name = chat === "Команда" ? "Зам" : chat;
+  let allowedAgents=[];
+  try {
+    const clientMode=localStorage.getItem("opora-accounting:workspace-mode:v1")==="client" || window.oporaRole!=="admin";
+    if (clientMode) {
+      const selected=localStorage.getItem("opora-accounting:selected-client:v1");
+      allowedAgents=readClientProjects().find(project=>project.id===selected)?.agents || [];
+    } else {
+      allowedAgents=JSON.parse(localStorage.getItem("opora-accounting:project-agents:v1")||"{}").agents || ["Кэш","Док"];
+    }
+  } catch { allowedAgents=[]; }
+  const previous = (agentChats[chat] || []).slice(-8).filter(item => item.from === "user" || item.from === "agent" && item.author !== "Система")
+    .map(item => ({role:item.from === "user" ? "user" : "assistant", content:item.text}));
+  agentChats[chat] = [...(agentChats[chat] || []), {from:"user", text:message}];
+  saveAgentChats(); render();
+  const taskId=crypto.randomUUID();
+  saveTasks([{id:taskId,recipient:name,text:message,status:"working",createdAt:new Date().toISOString()}, ...tasks]);
+  let answer, failed=false;
+  try {
+    if (["Кэш","Док"].includes(name) && !allowedAgents.includes(name)) throw new Error("Этот субагент не включён в проект.");
+    if (!["localhost","127.0.0.1"].includes(location.hostname)) throw new Error("Рабочий ИИ-чат доступен в локальной версии ОПОРЫ.");
+    const response=await fetch("/api/openai/chat", {method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({agent:name,message,history:previous,allowedAgents})});
+    const result=await response.json();
+    if (!response.ok) throw new Error(result.error || "Не удалось получить ответ агента.");
+    answer=result.answer;
+    agentChats[chat].push({from:"agent",author:name,text:answer});
+    for (const item of result.delegated || []) {
+      agentChats[chat].push({from:"agent",author:item.agent,text:`${item.status==="error"?"Не запущен":"Ответ субагента"}: ${item.answer}`});
+      agentChats[item.agent]=[...(agentChats[item.agent]||[]),{from:"user",text:`Поручение Зама: ${message}`},
+        {from:"agent",author:item.agent,text:item.answer}];
+    }
+  } catch(error) { failed=true; answer=`Поручение не выполнено. ${error.message}`; }
+  if (failed) agentChats[chat].push({from:"agent",author:"Система",text:answer});
+  saveAgentChats();
+  saveTasks(tasks.map(task => task.id===taskId ? {...task,status:failed?"error":"partial",result:answer} : task));
+  render();
+}
 try {
   const storedActivity = JSON.parse(localStorage.getItem(activityStorageKey) || "[]");
   if (Array.isArray(storedActivity)) activities = storedActivity;
@@ -591,7 +631,7 @@ function connectionsPage() {
 }
 function openAIConnectionPage() {
   const local=["localhost","127.0.0.1"].includes(location.hostname);
-  return `<section class="edo-integration-page"><a class="integration-back" href="#connections">← Все интеграции</a><header><span class="integration-service-icon">AI</span><div><h1>ИИ-команда · Зам</h1><p>Один API-ключ для приложения и отдельные навыки специалистов</p></div></header>${local ? `<section id="openai-status-card" class="sbis-status-card pending"><span class="sbis-status-dot" aria-hidden="true"></span><div><h2 id="openai-status-label">Проверяем статус…</h2><p id="openai-status-time"></p><p id="openai-status-detail"></p></div><button type="button" class="secondary" id="openai-check-status">Проверить статус</button></section><div class="edo-connection-layout"><form id="openai-form" class="edo-status-card"><h2>Подключить Зама</h2><p>Введите ключ только здесь, в локальной версии. Он сохраняется в Связке ключей Mac и не отправляется на GitHub.</p><label>ID агента Зама<input name="agentId" autocomplete="off" required placeholder="agent_…"></label><label>API-ключ OpenAI<input name="apiKey" type="password" autocomplete="new-password" placeholder="sk-…"></label><button type="submit" class="button">Подключить и проверить</button><p id="openai-feedback" role="status">Проверка прочитает сохранённое определение Зама в вашем проекте OpenAI.</p></form><article class="edo-next-steps"><h2>Что будет дальше</h2><ol><li>Проверим, что ключ видит сохранённого Зама.</li><li>Создадим специалистов из файлов навыков ОПОРЫ.</li><li>Подключим чаты и функции СБИС, почты и 1С через сервер ОПОРЫ.</li></ol><p>Зелёный статус означает только доступ к Заму. Общий чат начнёт выполнять задачи после подключения серверного маршрута.</p></article></div>` : `<article class="edo-status-card"><h2>Подключение в локальной версии</h2><p>API-ключ вводится только на вашем компьютере.</p><a class="button" href="http://localhost:8787/#connections-openai" target="_blank" rel="noopener noreferrer">Открыть локальную версию</a></article>`}</section>`;
+  return `<section class="edo-integration-page"><a class="integration-back" href="#connections">← Все интеграции</a><header><span class="integration-service-icon">AI</span><div><h1>ИИ-команда · Зам</h1><p>Один API-ключ для приложения и отдельные навыки специалистов</p></div></header>${local ? `<section id="openai-status-card" class="sbis-status-card pending"><span class="sbis-status-dot" aria-hidden="true"></span><div><h2 id="openai-status-label">Проверяем статус…</h2><p id="openai-status-time"></p><p id="openai-status-detail"></p></div><button type="button" class="secondary" id="openai-check-status">Проверить статус</button></section><div class="edo-connection-layout"><form id="openai-form" class="edo-status-card"><h2>Подключить Зама</h2><p>Введите ключ только здесь, в локальной версии. Он сохраняется в Связке ключей Mac и не отправляется на GitHub.</p><label>ID агента Зама<input name="agentId" autocomplete="off" required placeholder="agent_…"></label><label>API-ключ OpenAI<input name="apiKey" type="password" autocomplete="new-password" placeholder="sk-…"></label><button type="submit" class="button">Подключить и проверить</button><p id="openai-feedback" role="status">Проверка прочитает сохранённое определение Зама в вашем проекте OpenAI.</p></form><article class="edo-next-steps"><h2>Что будет дальше</h2><ol><li>Проверим, что ключ видит сохранённого Зама.</li><li>Создадим специалистов из файлов навыков ОПОРЫ.</li><li>Подключим чаты и функции СБИС, почты и 1С через сервер ОПОРЫ.</li></ol><p>Зелёный статус подтверждает доступ к Заму. В локальной версии доступны чаты Зама, Кэша и Дока; чтение 1С, ЭДО и почты в этом ИИ-маршруте ещё не включено.</p></article></div>` : `<article class="edo-status-card"><h2>Подключение в локальной версии</h2><p>API-ключ вводится только на вашем компьютере.</p><a class="button" href="http://localhost:8787/#connections-openai" target="_blank" rel="noopener noreferrer">Открыть локальную версию</a></article>`}</section>`;
 }
 function mailConnectionPage() {
   const local=["localhost","127.0.0.1"].includes(location.hostname);
@@ -800,7 +840,7 @@ function render() {
     const checked = connectionState.checkedAt ? new Date(connectionState.checkedAt).toLocaleString("ru-RU") : "нет свежей проверки";
     screen.innerHTML = `<section class="messenger ${selectedChat === "Зам" ? "" : "individual"}">
       ${selectedChat === "Зам" ? `<aside class="card process-list"><h2>Процессы команды</h2>${primary.map(e => `<article class="agent-brief"><a class="profile" href="${e.href}">${agentAvatar(e.name, "nav-avatar")}<strong>${e.name}</strong><span class="employee-status ${employeeStatus(e).tone}">${employeeStatus(e).label}</span></a><p>${escapeHtml(e.role)}</p><p>${escapeHtml(employeeStatus(e).note)}</p>${tasks.filter(t => t.recipient === e.name).slice(0,3).map(t => `<p>${escapeHtml(t.text)} · ${escapeHtml(({working:"Выполняется",completed:"Результат готов",new:"Ожидает запуска",error:"Не выполнено",partial:"Частичный результат"})[t.status] || t.status)}</p>`).join("")}</article>`).join("")}</aside>` : ""}
-      <section class="card chat-panel"><header class="ledger-heading"><div class="profile">${agentAvatar(selectedChat === "Команда" ? "Зам" : selectedChat, "chat-avatar")}<div><h2>${selectedLabel}</h2><p>${selectedChat === "Команда" ? "Общий чат команды" : selectedChat === "Кэш" ? "Банк и касса · контроль 50 / 51 / 55 / 57" : selectedChat === "Нейла" ? "Управленческий учёт" : selectedChat === "Док" ? "Первичные документы и взаиморасчёты" : selectedChat === "ЗУП" ? "Зарплата и кадры" : selectedChat === "Тэкс" ? "Налоги и отчётность" : "Заместитель главного бухгалтера"}</p></div></div></header>
+      <section class="card chat-panel"><header class="ledger-heading"><div class="profile">${agentAvatar(selectedChat === "Команда" ? "Зам" : selectedChat, "chat-avatar")}<div><h2>${selectedLabel}</h2><p>${selectedChat === "Команда" ? "Общий чат команды" : selectedChat === "Кэш" ? "Банк и касса · контроль 50 / 51 / 55 / 57" : selectedChat === "Нейла" ? "Финансист · субагент Зама" : selectedChat === "Док" ? "Первичные документы и взаиморасчёты" : selectedChat === "ЗУП" ? "Зарплата и кадры" : selectedChat === "Тэкс" ? "Налоги и отчётность" : "Бухгалтер · руководитель команды"}</p></div></div></header>
       ${selectedChat === "Кэш" ? `<a class="connection-strip" href="#connections"><strong>${status}</strong><span>Проверено: ${escapeHtml(checked)}</span><small>${escapeHtml(connectionState.error || "Проверка каждый час, пока рабочий сервис запущен")}</small></a>` : ""}
       ${selectedChat === "Нейла" ? `<div class="agent-context"><span>ДДС</span><span>ОПиУ</span><span>Платёжный календарь</span><small>${escapeHtml(employee?.note || "")}</small></div>` : ""}
       ${selectedChat === "Кэш" ? `<form id="cash-audit" class="audit-launch"><label>С <input name="start" type="date" value="${new Date().getFullYear()}-01-01" required></label><label>По <input name="end" type="date" value="${new Date().toLocaleDateString('sv-SE')}" required></label><button ${cashAuditRunning ? "disabled" : ""}>${cashAuditRunning ? "Кэш читает 1С…" : "Проверить счёт 51"}</button></form><p class="muted audit-note">Результат появится здесь. Сверка с банковской выпиской требует отдельного источника банка; отсутствие дебета само по себе не доказывает ошибку.</p>` : ""}
@@ -934,6 +974,10 @@ screen.addEventListener("submit", async event => {
     const agent = event.target.dataset.agent;
     const message = new FormData(event.target).get("message").trim();
     if (!message) return;
+    if (["Зам","Кэш","Док","Команда"].includes(agent)) {
+      await sendAiChat(agent,message);
+      return;
+    }
     if (agent === "Команда") {
       agentChats.Команда = [...(agentChats.Команда || []), {from:"user", text:message}];
       saveAgentChats();
@@ -955,6 +999,10 @@ screen.addEventListener("submit", async event => {
     const agent = form.dataset.agent;
     const message = new FormData(form).get("message").trim();
     if (!message) return;
+    if (["Зам","Кэш","Док","Команда"].includes(agent)) {
+      await sendAiChat(agent,message);
+      return;
+    }
     const profile = agentProfiles[agent];
     const response = agent === "Команда"
       ? "Марта: проверю первичные документы и ЭДО. Лев: после ответа Марты сверю влияние на 60/62. Рита: отмечу последствия для 68 и отчётности. Нейла: проверю связанные движения банка и кассы."
