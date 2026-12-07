@@ -26,6 +26,28 @@ let connectionState = {saved: false, status: "not_checked"};
 let sbisState = {status: "not_checked", keysSaved: false};
 let diadocState = {status: "not_checked", keysSaved: false};
 
+async function refreshOpenAIStatus() {
+  try {
+    const response=await fetch("/api/openai/status", {cache:"no-store"});
+    const state=await response.json();
+    if (!response.ok) throw new Error(state.error || "Не удалось получить статус.");
+    const form=document.querySelector("#openai-form");
+    if (form && state.agentId) form.elements.agentId.value=state.agentId;
+    const fresh=state.checkedAt && Date.now()-new Date(state.checkedAt).getTime()<2*3600000;
+    const label=!state.keySaved?"Не подключён":state.status==="error"?"Ошибка подключения":state.status==="connected"&&fresh?"Зам подключён":"Требует проверки";
+    const card=document.querySelector("#openai-status-card");
+    if (card) {
+      card.className=`sbis-status-card ${label==="Зам подключён"?"connected":label==="Ошибка подключения"?"error":"pending"}`;
+      card.querySelector("#openai-status-label").textContent=label;
+      card.querySelector("#openai-status-time").textContent=state.agentName ? `${state.agentName} · ${state.model}` : "Агент пока не проверен";
+      card.querySelector("#openai-status-detail").textContent=state.error || (state.checkedAt?`Последняя проверка: ${new Date(state.checkedAt).toLocaleString("ru-RU")}`:"API-ключ ещё не сохранён.");
+      card.querySelector("#openai-check-status").disabled=!state.keySaved;
+    }
+    const row=document.querySelector('.integration-service[href="#connections-openai"] .integration-service-status');
+    if (row) row.textContent=label;
+  } catch(error) { const detail=document.querySelector("#openai-status-detail"); if(detail) detail.textContent=error.message; }
+}
+
 async function refreshMailStatus() {
   const form=document.querySelector("#mail-form");
   if (!form) return;
@@ -563,8 +585,13 @@ function connectionsPage() {
     <section class="integration-service-group"><h2>Учётная система</h2>${service("1С","1С:Предприятие","База, остатки и документы",oneCLabel+" · "+oneCDetail,"#connections-1c")}</section>
     <section class="integration-service-group"><h2>Электронный документооборот</h2>${service("С","СБИС","Входящие и исходящие документы","Подключение не настроено","#connections-sbis")}${service("Д","Диадок","Входящие и исходящие документы","Подключение не настроено","#connections-diadoc")}</section>
     <section class="integration-service-group"><h2>Почта клиентов</h2>${service("@","Электронная почта","Яндекс Почта или Gmail · отдельный ящик для каждого проекта","Проверка подключения","#connections-mail")}</section>
+    <section class="integration-service-group"><h2>ИИ-команда</h2>${service("AI","OpenAI · Зам","Подключение главного агента и команды","Проверка подключения","#connections-openai")}</section>
     <section class="integration-service-group"><h2>Связь с командой</h2>${service("TG","Telegram","Чат с вами и уведомления","Нужен защищённый сервер для бота","#connections-telegram")}</section>
     <p class="integration-security-note">Подключения и секретные ключи настраиваются администратором. Токен Telegram нельзя вводить в эту опубликованную страницу.</p></section>`;
+}
+function openAIConnectionPage() {
+  const local=["localhost","127.0.0.1"].includes(location.hostname);
+  return `<section class="edo-integration-page"><a class="integration-back" href="#connections">← Все интеграции</a><header><span class="integration-service-icon">AI</span><div><h1>ИИ-команда · Зам</h1><p>Один API-ключ для приложения и отдельные навыки специалистов</p></div></header>${local ? `<section id="openai-status-card" class="sbis-status-card pending"><span class="sbis-status-dot" aria-hidden="true"></span><div><h2 id="openai-status-label">Проверяем статус…</h2><p id="openai-status-time"></p><p id="openai-status-detail"></p></div><button type="button" class="secondary" id="openai-check-status">Проверить статус</button></section><div class="edo-connection-layout"><form id="openai-form" class="edo-status-card"><h2>Подключить Зама</h2><p>Введите ключ только здесь, в локальной версии. Он сохраняется в Связке ключей Mac и не отправляется на GitHub.</p><label>ID агента Зама<input name="agentId" autocomplete="off" required placeholder="agent_…"></label><label>API-ключ OpenAI<input name="apiKey" type="password" autocomplete="new-password" placeholder="sk-…"></label><button type="submit" class="button">Подключить и проверить</button><p id="openai-feedback" role="status">Проверка прочитает сохранённое определение Зама в вашем проекте OpenAI.</p></form><article class="edo-next-steps"><h2>Что будет дальше</h2><ol><li>Проверим, что ключ видит сохранённого Зама.</li><li>Создадим специалистов из файлов навыков ОПОРЫ.</li><li>Подключим чаты и функции СБИС, почты и 1С через сервер ОПОРЫ.</li></ol><p>Зелёный статус означает только доступ к Заму. Общий чат начнёт выполнять задачи после подключения серверного маршрута.</p></article></div>` : `<article class="edo-status-card"><h2>Подключение в локальной версии</h2><p>API-ключ вводится только на вашем компьютере.</p><a class="button" href="http://localhost:8787/#connections-openai" target="_blank" rel="noopener noreferrer">Открыть локальную версию</a></article>`}</section>`;
 }
 function mailConnectionPage() {
   const local=["localhost","127.0.0.1"].includes(location.hostname);
@@ -782,17 +809,18 @@ function render() {
     renderAccount();
     return;
   }
-  const page = ["team", "team-chat", "bank", "analytics", "settings", "connections", "connections-1c", "connections-sbis", "connections-diadoc", "connections-mail", "connections-telegram", "regulations", "projects", "approvals", "neila", "neila-bank", "neila-cash", "neila-control", "neila-tasks", "neila-archive", "neila-history", "finance", "finance-chat", "marta", "marta-chat", "lev", "lev-chat", "rita", "rita-chat"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
+  const page = ["team", "team-chat", "bank", "analytics", "settings", "connections", "connections-1c", "connections-sbis", "connections-diadoc", "connections-mail", "connections-openai", "connections-telegram", "regulations", "projects", "approvals", "neila", "neila-bank", "neila-cash", "neila-control", "neila-tasks", "neila-archive", "neila-history", "finance", "finance-chat", "marta", "marta-chat", "lev", "lev-chat", "rita", "rita-chat"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
   document.querySelectorAll("nav a").forEach(link => {
     const neilaActive = page.startsWith("neila-") && link.hash === "#neila";
     if (link.hash === `#${page}` || neilaActive) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
-  document.querySelector(".settings-link")?.toggleAttribute("aria-current", ["settings", "connections", "connections-1c", "connections-sbis", "connections-diadoc", "connections-mail", "connections-telegram", "regulations", "projects"].includes(page));
-  document.body.classList.toggle("settings-mode", ["settings", "connections", "connections-1c", "connections-sbis", "connections-diadoc", "connections-mail", "connections-telegram", "regulations", "projects"].includes(page));
-  screen.innerHTML = page === "settings" ? settingsOverviewPage() : page === "bank" || page === "neila-bank" ? bankPage("51") : page === "neila-cash" ? bankPage("50") : page === "analytics" || page === "neila-control" ? analyticsPage() : page === "approvals" ? approvalsPage() : page === "neila-tasks" ? neilaTasksPage() : page === "neila-archive" ? neilaArchivePage() : page === "neila-history" ? neilaHistoryPage() : page === "neila" ? neilaHub() : page === "connections" ? connectionsPage() : page === "connections-1c" ? oneCConnectionPage() : page === "connections-sbis" ? edoConnectorPage("СБИС") : page === "connections-diadoc" ? edoConnectorPage("Диадок") : page === "connections-mail" ? mailConnectionPage() : page === "connections-telegram" ? "<section class=\"integration-hub\"><h1>Telegram</h1><p>Для личного чата с агентами нужен Telegram-бот и серверный обработчик. Секрет бота не хранится в браузере.</p><a href=\"https://t.me/BotFather\" target=\"_blank\" rel=\"noopener\">Открыть BotFather ↗</a><p><a href=\"#connections\">← Ко всем интеграциям</a></p></section>" : page === "regulations" ? regulationsPage() : page === "projects" ? projectsPage() : ["marta","lev","rita"].includes(page) ? agentWorkspaceChat(({marta:"Док",lev:"ЗУП",rita:"Тэкс"})[page]) : nonBank(page);
+  document.querySelector(".settings-link")?.toggleAttribute("aria-current", ["settings", "connections", "connections-1c", "connections-sbis", "connections-diadoc", "connections-mail", "connections-openai", "connections-telegram", "regulations", "projects"].includes(page));
+  document.body.classList.toggle("settings-mode", ["settings", "connections", "connections-1c", "connections-sbis", "connections-diadoc", "connections-mail", "connections-openai", "connections-telegram", "regulations", "projects"].includes(page));
+  screen.innerHTML = page === "settings" ? settingsOverviewPage() : page === "bank" || page === "neila-bank" ? bankPage("51") : page === "neila-cash" ? bankPage("50") : page === "analytics" || page === "neila-control" ? analyticsPage() : page === "approvals" ? approvalsPage() : page === "neila-tasks" ? neilaTasksPage() : page === "neila-archive" ? neilaArchivePage() : page === "neila-history" ? neilaHistoryPage() : page === "neila" ? neilaHub() : page === "connections" ? connectionsPage() : page === "connections-1c" ? oneCConnectionPage() : page === "connections-sbis" ? edoConnectorPage("СБИС") : page === "connections-diadoc" ? edoConnectorPage("Диадок") : page === "connections-mail" ? mailConnectionPage() : page === "connections-openai" ? openAIConnectionPage() : page === "connections-telegram" ? "<section class=\"integration-hub\"><h1>Telegram</h1><p>Для личного чата с агентами нужен Telegram-бот и серверный обработчик. Секрет бота не хранится в браузере.</p><a href=\"https://t.me/BotFather\" target=\"_blank\" rel=\"noopener\">Открыть BotFather ↗</a><p><a href=\"#connections\">← Ко всем интеграциям</a></p></section>" : page === "regulations" ? regulationsPage() : page === "projects" ? projectsPage() : ["marta","lev","rita"].includes(page) ? agentWorkspaceChat(({marta:"Док",lev:"ЗУП",rita:"Тэкс"})[page]) : nonBank(page);
   renderAccount();
   if (page === "connections-mail" && ["localhost","127.0.0.1"].includes(location.hostname)) refreshMailStatus();
+  if (page === "connections-openai" && ["localhost","127.0.0.1"].includes(location.hostname)) refreshOpenAIStatus();
   if (page === "connections-sbis" && ["localhost","127.0.0.1"].includes(location.hostname)) {
     document.querySelector(".edo-integration-page>header")?.insertAdjacentHTML("afterend", '<section id="sbis-status-card" class="sbis-status-card pending"><span class="sbis-status-dot" aria-hidden="true"></span><div><h2 id="sbis-status-label">Проверяем статус…</h2><p id="sbis-status-time"></p><p id="sbis-status-detail"></p></div><button type="button" class="secondary" id="sbis-check-status">Проверить статус</button></section>');
   }
@@ -823,6 +851,21 @@ screen.addEventListener("change", event => {
 });
 
 screen.addEventListener("submit", async event => {
+  if (event.target.id === "openai-form") {
+    event.preventDefault();
+    const form=event.target, line=form.querySelector("#openai-feedback"), button=form.querySelector('button[type="submit"]');
+    button.disabled=true; line.textContent="Проверяем доступ к Заму…";
+    try {
+      const payload=Object.fromEntries(new FormData(form));
+      const response=await fetch("/api/openai/connect", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload)});
+      const result=await response.json();
+      if (!response.ok) throw new Error(result.error || "Не удалось подключить OpenAI.");
+      form.elements.apiKey.value="";
+      line.textContent=`Зам найден: ${result.agentName}. Ключ сохранён в Связке ключей Mac.`;
+      await refreshOpenAIStatus();
+    } catch(error) { line.textContent=error.message; }
+    button.disabled=false; return;
+  }
   if (event.target.id === "mail-form") {
     event.preventDefault();
     const form=event.target, line=form.querySelector("#mail-feedback"), button=form.querySelector('button[type="submit"]');
@@ -1078,6 +1121,15 @@ async function toggleVoiceRecording() {
 }
 
 screen.addEventListener("click", event => {
+  if (event.target.closest("#openai-check-status")) {
+    const button=event.target.closest("#openai-check-status"), form=document.querySelector("#openai-form");
+    button.disabled=true;
+    fetch("/api/openai/check", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({agentId:form.elements.agentId.value})})
+      .then(async response=>{ const result=await response.json(); if(!response.ok) throw new Error(result.error); document.querySelector("#openai-feedback").textContent="Доступ к Заму подтверждён."; })
+      .catch(error=>{ document.querySelector("#openai-feedback").textContent=error.message; })
+      .finally(async()=>{ await refreshOpenAIStatus(); button.disabled=false; });
+    return;
+  }
   if (event.target.closest("#mail-check-status")) {
     const button=event.target.closest("#mail-check-status"), form=document.querySelector("#mail-form");
     button.disabled=true;
