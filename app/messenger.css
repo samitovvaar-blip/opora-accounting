@@ -493,6 +493,7 @@ body.workspace-detail-page.messenger-mode>main { padding:0; }
 .support-chat-heading h1 { margin:0;color:#172B46;font-size:24px; }
 .support-chat-heading p { margin:4px 0 0;color:#7A8494;font-size:13px; }
 .support-symbol { display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;border-radius:50%;background:#173453;color:#fff;font-size:27px;font-weight:800; }
+.support-chat-list-icon { display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:50%;background:#FFF0E1;color:#E7812B;font-size:23px;font-weight:800; }
 .support-delivery-note { margin:0;padding:11px 14px;border:1px solid #F7DFC5;border-radius:12px;background:#FFF6EB;color:#856441;font-size:12px;line-height:1.45; }
 .support-chat-stream { display:flex;flex:1;flex-direction:column;gap:14px;padding:20px 4px; }
 .support-message { align-self:flex-end;width:fit-content;max-width:min(86%,680px);padding:14px 16px;border-radius:18px 18px 4px 18px;background:#EDF1F8;color:#172B46; }
