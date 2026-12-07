@@ -153,7 +153,7 @@
     if (!screen) return;
     const selected = routeAgent();
     const route = location.hash.slice(1) || "home";
-    const serviceTitles = {settings:"Настройки",connections:"Интеграции","connections-1c":"Подключение 1С","connections-sbis":"СБИС","connections-diadoc":"Диадок","connections-mail":"Почта клиентов","connections-telegram":"Telegram",regulations:"Регламенты и агенты",projects:"Проекты"};
+    const serviceTitles = {settings:"Настройки",connections:"Интеграции","connections-1c":"Подключение 1С","connections-sbis":"СБИС","connections-diadoc":"Диадок","connections-mail":"Почта клиентов","connections-openai":"ИИ-команда","connections-telegram":"Telegram",regulations:"Регламенты и агенты",projects:"Проекты"};
     const isDetailPage = route.startsWith("profile-") || route === "support";
     if (route.startsWith("profile-")) serviceTitles[route]="Профиль";
     if (route==="support") serviceTitles[route]="Поддержка";
