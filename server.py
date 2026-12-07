@@ -123,6 +123,67 @@ def check_openai_agent(agent_id: str, api_key: str) -> dict[str, object]:
     return result
 
 
+CHAT_SKILLS = {"Кэш": ROOT / "skills/cash-controller/SKILL.md",
+               "Док": ROOT / "skills/doc-primary-documents/SKILL.md"}
+
+
+def openai_chat(agent_name: str, message: str, history: list[dict[str, str]]) -> str:
+    if agent_name not in {"Зам", "Кэш", "Док"}:
+        raise ValueError("Этот агент пока не подключён к чату.")
+    if not message or len(message) > 4000:
+        raise ValueError("Напишите поручение длиной до 4000 символов.")
+    key = openai_secret()
+    agent_id = str(openai_settings().get("agentId") or "")
+    if not key or not agent_id:
+        raise ValueError("Сначала подключите Зама в разделе «Интеграции → ИИ-команда».")
+    saved = check_openai_agent(agent_id, key)
+    model = str(saved.get("model") or "")
+    if not model:
+        raise ValueError("У сохранённого Зама не указана модель.")
+    instructions = (str(saved.get("instructions") or "") if agent_name == "Зам" else
+                    CHAT_SKILLS[agent_name].read_text(encoding="utf-8"))
+    instructions += ("\n\nЗам — главный бухгалтер и руководитель команды. "
+                     "Нейла, Кэш, Док, ЗУП и Тэкс — его профильные субагенты. "
+                     "В этом маршруте нельзя автоматически вызывать других агентов; "
+                     "не сообщай, что делегирование уже выполнено, если вызова не было.")
+    instructions += ("\n\nТы отвечаешь в чате ОПОРЫ от имени " + agent_name +
+                     ". В этом маршруте нет инструментов доступа к 1С, ЭДО и почте. "
+                     "Не утверждай, что проверил документы или выполнил действие во внешней системе. "
+                     "Если нужны данные, укажи их и обозначь проверку как незавершённую. "
+                     "Не проси прислать пароли или API-ключи в чат. Отвечай по-русски кратко.")
+    turns = []
+    for item in history[-8:]:
+        if not isinstance(item, dict):
+            continue
+        role = item.get("role")
+        content = item.get("content")
+        if role in {"user", "assistant"} and isinstance(content, str) and len(content) <= 4000:
+            turns.append({"role": role, "content": content})
+    turns.append({"role": "user", "content": message})
+    data = json.dumps({"model": model, "instructions": instructions, "input": turns,
+                       "max_output_tokens": 650, "store": False}, ensure_ascii=False).encode("utf-8")
+    request = urllib.request.Request("https://api.openai.com/v1/responses", data=data,
+                                     headers={"Authorization": f"Bearer {key}",
+                                              "Content-Type": "application/json", "Accept": "application/json"})
+    with urllib.request.urlopen(request, timeout=90) as response:
+        result = json.load(response)
+    answer = "\n".join(part.get("text", "") for item in result.get("output", [])
+                       for part in item.get("content", []) if part.get("type") == "output_text").strip()
+    if not answer:
+        raise ValueError("Модель не вернула текст. Повторите поручение после проверки доступа и лимита.")
+    return answer
+
+
+def openai_delegates(message: str) -> list[str]:
+    text = message.lower()
+    result = []
+    if re.search(r"кэш|банк|выписк|касс|денеж|сч[её]т\s*(?:50|51|55|57)\b", text):
+        result.append("Кэш")
+    if re.search(r"\bдок\b|документ|первич|эдо|сбис|диадок|почт|упд|акт|сч[её]т\s*(?:60|62)\b", text):
+        result.append("Док")
+    return result
+
+
 def mail_project_id(raw: object) -> str:
     value = str(raw or "")
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", value):
@@ -655,7 +716,7 @@ class Handler(SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_POST(self) -> None:
-        if self.path not in {"/api/1c/test", "/api/1c/bank-preview", "/api/1c/monthly-preview", "/api/1c/reconcile", "/api/1c/accounting-schema", "/api/1c/cash-audit", "/api/sbis/connect", "/api/sbis/check", "/api/sbis/documents", "/api/diadoc/connect", "/api/diadoc/check", "/api/mail/connect", "/api/mail/check", "/api/openai/connect", "/api/openai/check"}:
+        if self.path not in {"/api/1c/test", "/api/1c/bank-preview", "/api/1c/monthly-preview", "/api/1c/reconcile", "/api/1c/accounting-schema", "/api/1c/cash-audit", "/api/sbis/connect", "/api/sbis/check", "/api/sbis/documents", "/api/diadoc/connect", "/api/diadoc/check", "/api/mail/connect", "/api/mail/check", "/api/openai/connect", "/api/openai/check", "/api/openai/chat"}:
             self.send_json(HTTPStatus.NOT_FOUND, {"error": "Маршрут не найден."})
             return
         if self.path.startswith("/api/sbis/"):
@@ -762,6 +823,27 @@ class Handler(SimpleHTTPRequestHandler):
             if length <= 0 or length > MAX_BODY:
                 raise ValueError("Некорректный размер запроса.")
             payload = json.loads(self.rfile.read(length))
+            if self.path == "/api/openai/chat":
+                if not isinstance(payload, dict) or not isinstance(payload.get("history", []), list):
+                    raise ValueError("Некорректный формат сообщения.")
+                name = str(payload.get("agent") or "")
+                message = str(payload.get("message") or "").strip()
+                answer = openai_chat(name, message, payload.get("history", []))
+                delegated = []
+                if name == "Зам":
+                    allowed = payload.get("allowedAgents", [])
+                    if not isinstance(allowed, list):
+                        allowed = []
+                    for specialist in [item for item in openai_delegates(message) if item in allowed]:
+                        try:
+                            specialist_answer = openai_chat(specialist, message, [])
+                            delegated.append({"agent": specialist, "answer": specialist_answer, "status": "partial"})
+                        except urllib.error.HTTPError as error:
+                            delegated.append({"agent": specialist, "answer": f"Проверка не запущена: OpenAI вернул HTTP {error.code}.", "status": "error"})
+                        except (ValueError, urllib.error.URLError, TimeoutError) as error:
+                            delegated.append({"agent": specialist, "answer": f"Проверка не запущена: {error}", "status": "error"})
+                self.send_json(HTTPStatus.OK, {"agent": name, "answer": answer, "delegated": delegated})
+                return
             agent_id = str(payload.get("agentId") or openai_settings().get("agentId") or "").strip()
             api_key = str(payload.get("apiKey") or openai_secret()).strip()
             agent = check_openai_agent(agent_id, api_key)
@@ -771,9 +853,13 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_json(HTTPStatus.OK, {"ok": True, "agentName": agent.get("name") or "Зам",
                                                 "model": agent.get("model") or ""})
         except urllib.error.HTTPError as error:
-            message = {401: "OpenAI отклонил API-ключ.", 403: "У ключа нет доступа к агентам. Проверьте разрешение api.agents.read.",
-                       404: "Зам не найден в проекте этого ключа. Проверьте проект и ID.",
-                       429: "Лимит запросов или расходов OpenAI достигнут."}.get(error.code, f"OpenAI вернул HTTP {error.code}.")
+            detail = error.read(2048).decode("utf-8", errors="replace")
+            message = ("На API-балансе OpenAI нет средств. Пополните баланс, затем повторите поручение."
+                       if error.code == 429 and "credit_balance_exhausted" in detail else
+                       {401: "OpenAI отклонил API-ключ.",
+                        403: "У ключа нет доступа к агентам или ответам. Проверьте права api.agents.read и api.responses.write.",
+                        404: "Зам не найден в проекте этого ключа. Проверьте проект и ID.",
+                        429: "Лимит запросов или расходов OpenAI достигнут."}.get(error.code, f"OpenAI вернул HTTP {error.code}."))
             if self.path == "/api/openai/check" and "agent_id" in locals():
                 settings = openai_settings()
                 write_openai_status(agent_id, str(settings.get("agentName") or ""), str(settings.get("model") or ""), "error", message)
